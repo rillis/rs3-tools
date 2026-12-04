@@ -1,0 +1,13 @@
+services:
+  rs3-rituais:
+    build: .
+    image: rs3-rituais:latest
+    container_name: rs3-rituais
+    restart: unless-stopped
+    init: true
+    environment:
+      - PRICE_REFRESH_HOURS=6
+    volumes:
+      - ./data:/data
+    ports:
+      - "51019:8000"
