@@ -1,8 +1,8 @@
 services:
-  rs3-rituais:
+  rs3-tools:
     build: .
-    image: rs3-rituais:latest
-    container_name: rs3-rituais
+    image: rs3-tools:latest
+    container_name: rs3-tools
     restart: unless-stopped
     init: true
     environment:

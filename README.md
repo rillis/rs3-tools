@@ -1,22 +1,48 @@
-# Calculadora de rituais (RS3)
+# rs3-tools
 
-Calculadora de recursos para os rituais de Necromancy do RuneScape 3. Você monta uma lista de rituais e ela calcula:
+Calculadoras e ferramentas para RuneScape 3, num servidor só (na tela, "RS3 Utilitários"). A página inicial lista os módulos e uma barra no topo leva de um para outro. Cada módulo guarda a própria configuração no servidor.
+
+## Módulos
+
+### Rituais
+
+Calculadora de recursos para os rituais de Necromancy. Você monta uma lista de rituais e ela calcula:
 
 - focus, ghostly ink, ectoplasm e light sources, contando a durabilidade de cada glyph e light source (Um ou Ungael);
 - a combinação de Multiply (no site e na Necromancy cape) que dá mais saída gastando menos, respeitando o seu nível e boost;
 - efeitos de Alteration necklace, Underworld Grimoire, Ring of Kayazu, pumpkin masks, Modified ritualist's mask e Ritualist's outfit;
-- XP (com disturbances), tempo e o nível final;
+- XP (com disturbances), tempo e o nível final; o nick fica salvo e o botão Sincronizar traz o XP atual de Necromancy dos hiscores oficiais (o nível sai da tabela de XP);
 - entradas com colunas "Tenho" e "Falta", com receitas que abrem em materiais (inks, unensouled bars, candles), e as saídas separadas;
+- desenho do ritual site no formato do jogo, montado ritual a ritual da lista: reaproveita os glyphs que já estão lá e, quando falta espaço, substitui o que vai demorar mais para ser usado de novo;
+- "Site atual no jogo": os glyphs já desenhados e a durabilidade de cada um entram no cálculo, e o site do fim da lista pode virar o novo site atual;
 - modo Ironman, que esconde os valores em gp.
 
 Os dados dos rituais vêm da wiki do RS3 (páginas Rituals e Glyphs e o módulo de dados da calculadora de rituais).
 
+### Base camp
+
+Planejador de workers do Anachronia base camp. Você informa os tiers do Town Hall, Storehouse, Sleeping Quarters e Command Centre, o estoque de cada recurso e as construções que quer fazer (base camp, bait boxes, deposit boxes, Storm Barn, pens do Dinosaur Farm, estações do Dream of Iaia ou uma meta personalizada). Ele mostra:
+
+- quantos workers colocar em cada recurso para terminar no menor tempo (cada worker junta 60 por hora, entregues de 10 em 10 minutos), o tempo de cada recurso e a previsão de término;
+- o que fazer com os workers que sobram (nos recursos da construção, livres ou todos num recurso);
+- requisitos de cada construção e aviso quando o custo passa da capacidade do Storehouse.
+
+Custos e requisitos vêm da wiki do RS3 (página do Anachronia base camp e o módulo da calculadora de workers). Os ícones dos recursos são os da wiki, em `app/modules/basecamp/img/`.
+
 ## Como funciona
 
-- `app/server.py`: servidor em Python puro (sem dependências). Entrega a página, guarda o estado em `data/state.json` e atualiza os preços do GE a cada `PRICE_REFRESH_HOURS` horas (padrão 6) em `data/prices.json`.
-- `app/static/index.html`: a calculadora inteira (HTML, CSS e JS num arquivo só).
+- `app/server.py`: servidor em Python puro (sem dependências). Entrega as páginas, guarda o estado de cada módulo em `data/<módulo>/state.json` e atualiza os preços do GE a cada `PRICE_REFRESH_HOURS` horas (padrão 6) em `data/prices.json`.
+- `app/static/`: página inicial (`index.html`) e o que é comum a todos os módulos: `shared.css` (cores e barra de navegação) e `shared.js` (monta a barra a partir da lista de módulos).
+- `app/modules/<módulo>/`: um módulo por pasta, servido em `/<módulo>/`. Tem um `index.html` e um `module.json` com `nome`, `descricao`, `ordem`, `itens_ge` (itens do GE cujo preço o módulo usa) e, se precisar, `apelidos_ge` (nome usado na página → nome no GE).
 
-Rotas: `GET /` (página), `GET /health`, `GET|PUT /api/state` (configuração e lista salvas), `GET /api/prices` (preços em cache).
+Rotas: `GET /` (página inicial), `GET /health`, `GET /api/modules` (lista de módulos), `GET /api/hiscore?player=<nick>` (skills do jogador nos hiscores oficiais do RS3), `GET /api/prices` (preços em cache, também em `/<módulo>/api/prices`), `GET|PUT /<módulo>/api/state` (configuração salva do módulo).
+
+## Novo módulo
+
+1. Crie `app/modules/<nome>/` (letras minúsculas, números e hífen) com `index.html` e `module.json`.
+2. No `index.html`, inclua `/shared.css` no `<head>` e `<script src="/shared.js"></script>` logo no começo do `<body>`.
+3. Para salvar a configuração, use `fetch('api/state')` (GET e PUT, caminho relativo). Para preços, `fetch('api/prices')`.
+4. Rode `docker compose up -d --build`. O módulo aparece na página inicial e na barra, e os itens novos de `itens_ge` são buscados no GE na hora.
 
 ## Rodar
 
@@ -36,4 +62,4 @@ docker compose up -d --build
 
 ## Testes
 
-Não há testes automatizados. Para conferir, abra a página pela porta local, monte uma lista e veja se o estado continua depois de recarregar.
+Não há testes automatizados. Para conferir, abra a página pela porta local, abra cada módulo pela página inicial e veja se a configuração continua depois de recarregar.

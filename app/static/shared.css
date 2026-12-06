@@ -1,0 +1,10 @@
+/* Base comum dos utilitários: cores, fontes e a barra de navegação entre módulos */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f0b16);--panel:light-dark(#f5f1fb,#181222);--line:light-dark(#d9cfe8,#30264a);--ink:light-dark(#1a1424,#ece6f5);--mute:light-dark(#5b5070,#a99dbd);--vio:light-dark(#5427c4,#a98bff);--ecto:light-dark(#0a7d53,#5fe3a1);--acc:light-dark(#b8430b,#ff9d5c);--bad:light-dark(#b3261e,#ff8a80);--band:#1b1030}
+.topnav{background:var(--band);color:#efe8ff;border-bottom:1px solid #2c1d4a;padding-top:env(safe-area-inset-top,0px);font:14px/1.4 Inter,system-ui,sans-serif}
+.topnav .in{max-width:1320px;margin:0 auto;display:flex;align-items:center;gap:4px 18px;flex-wrap:wrap;min-height:44px;padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px))}
+.topnav a{color:#c9bde6;text-decoration:none;padding:10px 0;border-bottom:2px solid transparent}
+.topnav a:hover{color:#fff}
+.topnav a[aria-current=page]{color:#fff;border-bottom-color:#a98bff;font-weight:600}
+.topnav .brand{font:700 16px/1 Cinzel,Georgia,serif;color:#fff;margin-right:10px;letter-spacing:.02em}
+.topnav a:focus-visible{outline:2px solid #a98bff;outline-offset:2px}
+.topnav + header{margin-top:0!important;padding-top:22px!important}

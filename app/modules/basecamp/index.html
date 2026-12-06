@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Base camp · RS3 Utilitários</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/shared.css">
+<style>
+/* VOICE everyday planner for an idle mechanic: what to set at Giles and when it is done
+   PICTURE the six worker tiles you set in the Worker Management interface, with the count on each
+   COLOUR same night-violet as the rituals module; ecto green = ready, candle orange = bottleneck
+   LAYOUT laptop: base + stock + build list left, sticky result right; phone: result first */
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;margin:0}
+.pad{padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px))}
+header{background:var(--band);color:#efe8ff;padding-bottom:22px}
+header .in{max-width:1320px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:18px 40px;align-items:end}
+h1{font:700 clamp(30px,4vw,44px)/1.05 Cinzel,Georgia,serif;margin:0}
+header p{margin:6px 0 0;color:#c9bde6;max-width:60ch}
+.kpis{display:grid;grid-template-columns:repeat(4,max-content);gap:10px 30px;justify-content:end}
+@media(max-width:1100px){.kpis{grid-template-columns:repeat(auto-fit,minmax(9.5em,1fr));justify-content:stretch}}
+.kpi b{display:block;font:700 clamp(20px,2.4vw,28px)/1.1 Cinzel,Georgia,serif;color:#fff;white-space:nowrap}
+.kpi span{font-size:13px;color:#b9abd9}
+.kpi.ok b{color:#7ff0b5}.kpi.bad b{color:#ffb08a}
+main{max-width:1320px;margin:0 auto;padding-block:22px 40px}
+.top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;align-items:start}
+.side{position:sticky;top:12px}
+@media(max-width:900px){.top{grid-template-columns:minmax(0,1fr)}.side{position:static;order:-1}header .in{grid-template-columns:minmax(0,1fr)}}
+section{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px}
+section+section{margin-top:16px}
+h2{font:700 20px/1.2 Cinzel,Georgia,serif;margin:0 0 12px}
+.set{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px 14px}
+label{display:flex;flex-direction:column;gap:3px;font-size:13px;color:var(--mute);font-weight:500}
+input,select,button{font:inherit;font-size:15px;color:var(--ink)}
+input[type=number],input[type=text],select{background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:7px 8px;width:100%}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid var(--vio);outline-offset:1px}
+button{background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:7px 12px;cursor:pointer}
+button:hover{border-color:var(--vio)}
+.ico{width:28px;height:28px;image-rendering:auto;flex:none}
+.ico.s{width:20px;height:20px;vertical-align:-4px}
+.stock{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
+.stock label{flex-direction:row;align-items:center;gap:8px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 8px}
+.stock input{border:0;padding:4px 2px;text-align:right;font-variant-numeric:tabular-nums;background:transparent}
+.stock input:focus-visible{outline:none}
+.stock label:focus-within{border-color:var(--vio);box-shadow:0 0 0 1px var(--vio)}
+.row{display:grid;grid-template-columns:minmax(0,1fr) 5.5em auto;gap:8px;align-items:center;background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:10px 12px;margin-bottom:8px}
+.row .nm{font-weight:600}
+.row .cost{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px 14px;font-size:14px;color:var(--mute);font-variant-numeric:tabular-nums}
+.row .req{grid-column:1/-1;font-size:13px;color:var(--mute)}
+.req .no{color:var(--bad);font-weight:600}.req .yes{color:var(--ecto)}
+.add{display:flex;gap:8px;margin-top:6px}
+.add select{flex:1}
+.tiles{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+@media(max-width:520px){.tiles{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.tile{background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:10px 4px 8px;text-align:center}
+.tile img{width:36px;height:36px}
+.tile b{display:block;font:700 26px/1.1 Cinzel,Georgia,serif}
+.tile span{display:block;font-size:12px;color:var(--mute);white-space:nowrap}
+.tile.zero{opacity:.45}
+.tile.neck{border-color:var(--acc);box-shadow:inset 0 -3px 0 var(--acc)}
+.tile.spare b{color:var(--mute)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px;margin-top:14px}
+th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+th{font-size:13px;color:var(--mute);font-weight:600}
+th:first-child,td:first-child{text-align:left}
+tfoot td{font-weight:700}
+.ok{color:var(--ecto)}.bad{color:var(--bad)}.acc{color:var(--acc)}
+.note{font-size:13px;color:var(--mute);margin-top:10px}
+.err{color:var(--bad);font-weight:600;font-size:14px;margin-top:10px}
+.big{font:700 22px/1.25 Cinzel,Georgia,serif;margin:0 0 12px}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}}
+</style>
+</head>
+<body>
+<script src="/shared.js"></script>
+<header class="pad"><div class="in">
+  <div><h1>Base camp</h1><p>Anachronia: informe o que tem no estoque e o que quer construir. A distribuição dos workers é a que termina no menor tempo.</p></div>
+  <div class="kpis" id="kpis"></div>
+</div></header>
+
+<main class="pad"><div class="top">
+  <div>
+    <section>
+      <h2>Base camp atual</h2>
+      <div class="set">
+        <label>Town Hall<select id="th"></select></label>
+        <label>Storehouse<select id="sh"></select></label>
+        <label>Sleeping Quarters<select id="sq"></select></label>
+        <label>Command Centre (Fort Forinthry)<select id="cc"></select></label>
+        <label>Workers<input type="number" id="wk" min="1" max="70" step="1"></label>
+      </div>
+      <p class="note" id="wknote"></p>
+    </section>
+
+    <section>
+      <h2>Estoque</h2>
+      <div class="stock" id="stock"></div>
+      <div class="btns"><button id="clr">Zerar estoque</button></div>
+      <p class="note" id="capnote"></p>
+    </section>
+
+    <section>
+      <h2>O que construir</h2>
+      <div id="list"></div>
+      <div class="add">
+        <select id="pick" aria-label="Construção"></select>
+        <button id="addb">Adicionar</button>
+      </div>
+      <p class="note">Com mais de uma construção na lista, os custos são somados (tudo junto no fim).</p>
+    </section>
+  </div>
+
+  <div class="side">
+    <section>
+      <h2>Workers no Giles</h2>
+      <div id="res"></div>
+    </section>
+  </div>
+</div></main>
+
+<script>
+const R=['wood','vines','leaves','hides','stone','clay'];
+const RN={wood:'Wood',vines:'Vines',leaves:'Leaves',hides:'Hides',stone:'Stone',clay:'Clay'};
+const icon=(r,cls='')=>`<img class="ico ${cls}" src="img/${r}.png" alt="${RN[r]}" title="${RN[r]}">`;
+const PER_TICK=10, TICK_MIN=10;              // 60 por hora por worker, entregue a cada 10 min
+const CAP=[5000,25000,80000,150000];         // por tier do Storehouse
+const SQW=[0,5,15,30], CCW=[0,0,5,5];        // workers extras por tier (acumulam)
+
+// custos: [wood, vines, leaves, hides, stone, clay]; req: tiers (th/sh/sq) e skills
+const B=[
+ {g:'Base camp',id:'th1',n:'Town Hall (tier 1)',c:[1000,1000,0,0,1000,0],req:{}},
+ {g:'Base camp',id:'th2',n:'Town Hall (tier 2)',c:[20000,20000,0,0,20000,0],req:{th:1,sh:1,sq:1}},
+ {g:'Base camp',id:'th3',n:'Town Hall (tier 3)',c:[70000,70000,0,0,70000,0],req:{th:2,sh:2,sq:2}},
+ {g:'Base camp',id:'sh1',n:'Storehouse (tier 1)',c:[0,3000,0,3000,3000,0],req:{th:1}},
+ {g:'Base camp',id:'sh2',n:'Storehouse (tier 2)',c:[0,22000,0,22000,22000,0],req:{th:2}},
+ {g:'Base camp',id:'sh3',n:'Storehouse (tier 3)',c:[0,75000,0,75000,75000,0],req:{th:3}},
+ {g:'Base camp',id:'sq1',n:'Sleeping Quarters (tier 1)',c:[10000,0,10000,10000,0,0],req:{th:1,sh:1}},
+ {g:'Base camp',id:'sq2',n:'Sleeping Quarters (tier 2)',c:[65000,0,65000,65000,0,0],req:{th:2,sh:2}},
+ {g:'Base camp',id:'sq3',n:'Sleeping Quarters (tier 3)',c:[130000,0,130000,130000,0,0],req:{th:3,sh:3}},
+ {g:'Base camp',id:'spa1',n:'Spa (tier 1)',c:[7500,0,7500,0,0,7500],req:{th:1,sh:1},sk:'Agility 40'},
+ {g:'Base camp',id:'spa2',n:'Spa (tier 2)',c:[60000,0,60000,0,0,60000],req:{th:2,sh:2},sk:'Agility 70'},
+ {g:'Base camp',id:'spa3',n:'Spa (tier 3)',c:[120000,0,120000,0,0,120000],req:{th:3,sh:3},sk:'Agility 90'},
+ {g:'Base camp',id:'hl1',n:'Hunter Lodge (tier 1)',c:[7500,0,7500,7500,0,0],req:{th:1,sh:1},sk:'Hunter 40'},
+ {g:'Base camp',id:'hl2',n:'Hunter Lodge (tier 2)',c:[60000,0,60000,60000,0,0],req:{th:2,sh:2},sk:'Hunter 70'},
+ {g:'Base camp',id:'hl3',n:'Hunter Lodge (tier 3)',c:[120000,0,120000,120000,0,0],req:{th:3,sh:3},sk:'Hunter 90'},
+ {g:'Base camp',id:'sl1',n:'Slayer Lodge (tier 1)',c:[0,7500,0,0,7500,7500],req:{th:1,sh:1},sk:'Slayer 40'},
+ {g:'Base camp',id:'sl2',n:'Slayer Lodge (tier 2)',c:[0,60000,0,0,60000,60000],req:{th:2,sh:2},sk:'Slayer 70'},
+ {g:'Base camp',id:'sl3',n:'Slayer Lodge (tier 3)',c:[0,120000,0,0,120000,120000],req:{th:3,sh:3},sk:'Slayer 90'},
+ {g:'Base camp',id:'pl1',n:'Player Lodge (tier 1)',c:[0,12000,0,12000,0,12000],req:{th:1,sh:1},sk:'Construction 40'},
+ {g:'Base camp',id:'pl2',n:'Player Lodge (tier 2)',c:[0,75000,0,75000,0,75000],req:{th:2,sh:2},sk:'Construction 70'},
+ {g:'Base camp',id:'pl3',n:'Player Lodge (tier 3)',c:[0,150000,0,150000,0,150000],req:{th:3,sh:3},sk:'Construction 90'},
+ {g:'Base camp',id:'bank',n:'Bank chest',c:[500,0,0,0,500,0],req:{th:1}},
+ {g:'Base camp',id:'lode',n:'Lodestone',c:[0,0,0,0,150,150],req:{th:1}},
+ {g:'Base camp',id:'totem',n:'Remote totem access point',c:[150000,150000,0,0,150000,0],req:{th:1},sk:'Remototem ×1'},
+ {g:'Anachronia',id:'bb1',n:'Bait box (tier 1)',c:[500,0,0,500,0,0],req:{th:1}},
+ {g:'Anachronia',id:'bb2',n:'Bait box (tier 2)',c:[5000,0,0,5000,0,0],req:{th:1}},
+ {g:'Anachronia',id:'bb3',n:'Bait box (tier 3)',c:[100000,0,0,100000,0,0],req:{th:1}},
+ {g:'Anachronia',id:'dep',n:'Deposit box (cada local)',c:[30000,0,0,0,30000,0],req:{th:1}},
+ {g:'Anachronia',id:'barn',n:'Anachronia Storm Barn',c:[15000,0,15000,15000,0,0],req:{}},
+ {g:'Dinosaur Farm',id:'pen1',n:'Small pen',c:[1000,1000,0,0,1000,0],req:{},sk:'Construction 45, Farming 42 (deed)'},
+ {g:'Dinosaur Farm',id:'pen2',n:'Medium pen',c:[25000,25000,0,0,25000,0],req:{},sk:'Construction 80, Farming 76 (deed)'},
+ {g:'Dinosaur Farm',id:'pen3',n:'Large pen',c:[75000,75000,0,0,75000,0],req:{},sk:'Construction 90, Farming 98/104 (deed)'},
+ {g:'Dinosaur Farm',id:'pen4',n:'Breeding pen',c:[100000,100000,0,0,100000,0],req:{}},
+ {g:'Dream of Iaia',id:'doi',n:'Skilling station (cada)',c:[50000,50000,50000,50000,50000,50000],req:{},sk:'Skill da estação 75'},
+ {g:'Outros',id:'cust',n:'Meta personalizada',c:[0,0,0,0,0,0],req:{}},
+];
+const BI=Object.fromEntries(B.map(b=>[b.id,b]));
+const TN={th:'Town Hall',sh:'Storehouse',sq:'Sleeping Quarters'};
+
+const KEY='rs3-basecamp-v1';
+const DEF={th:1,sh:1,sq:1,cc:0,wk:null,have:{},list:[],cust:[0,0,0,0,0,0],spare:'auto'};
+let S=Object.assign({},DEF,JSON.parse(localStorage.getItem(KEY)||'null')||{});
+let srvReady=false,saveT;
+const save=()=>{localStorage.setItem(KEY,JSON.stringify(S));if(!srvReady)return;clearTimeout(saveT);
+  saveT=setTimeout(()=>fetch('api/state',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(S)}).catch(()=>{}),600)};
+const $=s=>document.querySelector(s);
+const fmt=n=>Math.round(n).toLocaleString('pt-BR');
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const maxWorkers=()=>10+SQW[S.sq]+CCW[S.cc];
+const workers=()=>Math.max(1,Math.min(70,S.wk||maxWorkers()));
+const dur=t=>{const m=t*TICK_MIN;if(!m)return'agora';const d=Math.floor(m/1440),h=Math.floor(m%1440/60),mi=m%60;
+  return [d&&d+'d',h&&h+'h',mi&&mi+'min'].filter(Boolean).join(' ')};
+const whenS=t=>new Date(Date.now()+t*TICK_MIN*60000).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}).replace(',','');
+const when=t=>{const d=new Date(Date.now()+t*TICK_MIN*60000);
+  return d.toLocaleString('pt-BR',{weekday:'short',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})};
+
+// menor número de ciclos de 10 min e quantos workers em cada recurso para chegar nele
+function plan(miss,W){
+  const act=R.map((r,i)=>i).filter(i=>miss[i]>0);
+  if(!act.length)return{T:0,w:R.map(()=>0)};
+  if(act.length>W)return null;
+  const need=T=>act.reduce((s,i)=>s+Math.ceil(miss[i]/(PER_TICK*T)),0);
+  let lo=1,hi=Math.max(...act.map(i=>Math.ceil(miss[i]/PER_TICK)));
+  while(lo<hi){const m=(lo+hi)>>1;if(need(m)<=W)hi=m;else lo=m+1}
+  const w=R.map((r,i)=>miss[i]>0?Math.ceil(miss[i]/(PER_TICK*lo)):0);
+  return{T:lo,w};
+}
+
+function totals(){
+  const need=R.map(()=>0);
+  for(const it of S.list){const b=BI[it.id];if(!b)continue;const c=it.id==='cust'?S.cust:b.c;
+    c.forEach((v,i)=>need[i]+=(+v||0)*(it.q||1))}
+  return need;
+}
+
+function renderSetup(){
+  const opt=(n,lab)=>Array.from({length:n},(_,i)=>`<option value="${i}">${lab(i)}</option>`).join('');
+  $('#th').innerHTML=opt(4,i=>i?'Tier '+i:'Nenhum');
+  $('#sh').innerHTML=opt(4,i=>(i?'Tier '+i:'Nenhum')+' · '+fmt(CAP[i]));
+  $('#sq').innerHTML=opt(4,i=>(i?'Tier '+i:'Nenhum')+' · +'+SQW[i]);
+  $('#cc').innerHTML=opt(4,i=>(i?'Tier '+i:'Nenhum')+(CCW[i]?' · +'+CCW[i]:''));
+  for(const k of['th','sh','sq','cc'])$('#'+k).value=S[k];
+  $('#wk').value=S.wk||'';$('#wk').placeholder=maxWorkers();
+  $('#stock').innerHTML=R.map(r=>`<label>${icon(r)}<input type="text" inputmode="numeric" data-r="${r}" value="${S.have[r]?fmt(S.have[r]):''}" placeholder="0" aria-label="${RN[r]}"></label>`).join('');
+  const groups=[...new Set(B.map(b=>b.g))];
+  $('#pick').innerHTML=groups.map(g=>`<optgroup label="${g}">`+B.filter(b=>b.g===g).map(b=>`<option value="${b.id}">${esc(b.n)}</option>`).join('')+'</optgroup>').join('');
+  const nxt=B.find(b=>!S.list.some(x=>x.id===b.id)&&b.id.match(/^(th|sh|sq)\d$/)&&+b.id.slice(-1)===S[b.id.slice(0,2)]+1);
+  if(nxt)$('#pick').value=nxt.id;
+}
+
+function costLine(c){return R.map((r,i)=>c[i]?`<span>${icon(r,'s')} ${fmt(c[i])}</span>`:'').join('')}
+
+function renderList(){
+  $('#list').innerHTML=S.list.length?S.list.map((it,k)=>{
+    const b=BI[it.id];if(!b)return'';
+    const reqs=Object.entries(b.req).map(([t,v])=>`<span class="${S[t]>=v?'yes':'no'}">${TN[t]} (tier ${v})</span>`);
+    if(b.sk)reqs.push(esc(b.sk));
+    const custom=it.id==='cust'?`<div class="cost stock" style="display:grid">${R.map((r,i)=>`<label>${icon(r)}<input type="text" inputmode="numeric" data-c="${i}" value="${S.cust[i]?fmt(S.cust[i]):''}" placeholder="0" aria-label="Meta de ${RN[r]}"></label>`).join('')}</div>`
+      :`<div class="cost">${costLine(b.c)}</div>`;
+    return `<div class="row"><span class="nm">${esc(b.n)}</span>
+      <input type="number" min="1" step="1" value="${it.q||1}" data-q="${k}" aria-label="Quantidade de ${esc(b.n)}" title="Quantidade">
+      <button data-del="${k}" aria-label="Remover ${esc(b.n)}">Remover</button>${custom}
+      ${reqs.length?`<div class="req">Precisa: ${reqs.join(' · ')}</div>`:''}</div>`}).join('')
+    :'<p class="note">Nenhuma construção na lista. Escolha uma abaixo.</p>';
+}
+
+function render(){
+  const W=workers(),cap=CAP[S.sh],need=totals();
+  const have=R.map(r=>+S.have[r]||0);
+  const miss=need.map((n,i)=>Math.max(0,n-have[i]));
+  const over=R.filter((r,i)=>need[i]>cap);
+  const p=plan(miss,W);
+  $('#wknote').textContent=`Pelos tiers, você tem ${maxWorkers()} workers. Deixe o campo Workers vazio para usar esse número, ou digite outro se tiver menos livres.`;
+  $('#capnote').textContent=`Capacidade do Storehouse: ${fmt(cap)} de cada recurso.`+(R.some((r,i)=>have[i]>cap)?' Algum valor está acima disso; confira.':'');
+
+  const kp=[];let html='';
+  if(!S.list.length){html='<p class="note">Adicione uma construção para ver a distribuição.</p>'}
+  else if(!p){html=`<p class="err">São ${miss.filter(m=>m>0).length} recursos faltando e só ${W} workers: precisa de pelo menos um worker em cada.</p>`}
+  else{
+    let spare=W-p.w.reduce((a,b)=>a+b,0);
+    const w=p.w.slice();
+    const times=R.map((r,i)=>w[i]?Math.ceil(miss[i]/(PER_TICK*w[i])):0);
+    const neck=times.map(t=>t===p.T&&t>0);
+    const sw=R.map(()=>0);
+    if(spare>0&&S.spare!=='none'){
+      if(S.spare==='auto'){ // sobra vai para quem demora mais, para folgar o gargalo
+        for(let k=0;k<spare;k++){let bi=-1,bt=-1;R.forEach((r,i)=>{if(w[i]+sw[i]>0){const t=miss[i]/(w[i]+sw[i]);if(t>bt){bt=t;bi=i}}});if(bi<0)break;sw[bi]++}
+      }else sw[R.indexOf(S.spare)]=spare;
+      spare-=sw.reduce((a,b)=>a+b,0);
+    }
+    const fin=R.map((r,i)=>w[i]+sw[i]);
+    const done=p.T===0;
+    html+=done?`<p class="big ok">Já dá para construir.</p>`:`<p class="big">${dur(p.T)} <span style="font:500 15px Inter,sans-serif;color:var(--mute)">· termina por volta de ${when(p.T)}</span></p>`;
+    html+=`<div class="tiles">`+R.map((r,i)=>`<div class="tile${fin[i]?'':' zero'}${neck[i]?' neck':''}" title="${RN[r]}">
+      <img src="img/${r}.png" alt="${RN[r]}"><b>${fin[i]}</b><span>${miss[i]?dur(Math.ceil(miss[i]/(PER_TICK*Math.max(1,fin[i]))))||'—':'ok'}</span></div>`).join('')+`</div>`;
+    if(spare>0)html+=`<p class="note">${spare} worker${spare>1?'s':''} sem uso: não encurta o tempo.</p>`;
+    if(S.spare!=='none'&&sw.some(Boolean))html+=`<p class="note">${sw.reduce((a,b)=>a+b,0)} worker(s) a mais do que o mínimo; eles não mudam o tempo total, só adiantam o recurso onde estão.</p>`;
+    html+=`<label style="margin-top:10px">Workers que sobram<select id="spare">
+      <option value="auto">Nos recursos da construção</option><option value="none">Deixar livres</option>
+      ${R.map(r=>`<option value="${r}">Tudo em ${RN[r]}</option>`).join('')}</select></label>`;
+    html+=`<div class="scroll"><table><thead><tr><th>Recurso</th><th>Tenho</th><th>Precisa</th><th>Falta</th><th>Workers</th><th>Tempo</th></tr></thead><tbody>`+
+      R.map((r,i)=>need[i]||have[i]?`<tr><td>${icon(r,'s')}</td><td>${fmt(have[i])}</td><td class="${need[i]>cap?'bad':''}">${fmt(need[i])}</td>
+        <td class="${miss[i]?'':'ok'}">${miss[i]?fmt(miss[i]):'ok'}</td><td>${fin[i]||'—'}</td>
+        <td class="${neck[i]?'acc':''}">${miss[i]?dur(Math.ceil(miss[i]/(PER_TICK*Math.max(1,fin[i])))):'—'}</td></tr>`:'').join('')+
+      `</tbody><tfoot><tr><td>Total</td><td>${fmt(have.reduce((a,b)=>a+b,0))}</td><td>${fmt(need.reduce((a,b)=>a+b,0))}</td><td>${fmt(miss.reduce((a,b)=>a+b,0))}</td><td>${fin.reduce((a,b)=>a+b,0)}/${W}</td><td>${dur(p.T)}</td></tr></tfoot></table></div>`;
+    if(over.length)html+=`<p class="err">Precisa de mais ${over.map(r=>RN[r]).join(', ')} do que cabe no Storehouse (${fmt(cap)}). Melhore o Storehouse ou construa em partes.</p>`;
+    html+=`<p class="note">Cada worker junta 60 por hora, entregues de 10 em 10 minutos. O horário pode variar uns 10 minutos, conforme o ciclo do mundo. Em laranja, o recurso que define o tempo.</p>`;
+    kp.push([done?'pronto':dur(p.T),'até terminar',done?'ok':''],[done?'—':whenS(p.T),'previsão'],[`${fin.reduce((a,b)=>a+b,0)}/${W}`,'workers usados'],[fmt(miss.reduce((a,b)=>a+b,0)),'recursos faltando',over.length?'bad':'']);
+  }
+  $('#res').innerHTML=html;
+  if($('#spare'))$('#spare').value=S.spare;
+  $('#kpis').innerHTML=kp.map(([b,s,c])=>`<div class="kpi ${c||''}"><b>${b}</b><span>${s}</span></div>`).join('');
+}
+
+const num=v=>{const n=parseInt(String(v).replace(/\D/g,''),10);return isNaN(n)?0:n};
+document.addEventListener('input',e=>{
+  const t=e.target;
+  if(t.dataset.r){S.have[t.dataset.r]=num(t.value)}
+  else if(t.dataset.c){S.cust[+t.dataset.c]=num(t.value)}
+  else if(t.dataset.q){S.list[+t.dataset.q].q=Math.max(1,num(t.value)||1)}
+  else if(t.id==='wk'){S.wk=num(t.value)||null}
+  else return;
+  save();render();
+});
+document.addEventListener('change',e=>{
+  const t=e.target;
+  if(['th','sh','sq','cc'].includes(t.id)){S[t.id]=+t.value;save();renderSetup();renderList();render()}
+  else if(t.id==='spare'){S.spare=t.value;save();render()}
+  else if(t.dataset.r||t.dataset.c){t.value=num(t.value)?fmt(num(t.value)):''}
+});
+document.addEventListener('click',e=>{
+  const t=e.target.closest('button');if(!t)return;
+  if(t.id==='addb'){const id=$('#pick').value;const ex=S.list.find(x=>x.id===id);
+    if(ex&&id!=='cust')ex.q=(ex.q||1)+1;else if(!ex)S.list.push({id,q:1});save();renderList();render();renderSetup()}
+  else if(t.dataset.del!=null){S.list.splice(+t.dataset.del,1);save();renderList();render();renderSetup()}
+  else if(t.id==='clr'){
+    if(t.dataset.armed){S.have={};delete t.dataset.armed;t.textContent='Zerar estoque';save();renderSetup();render()}
+    else{t.dataset.armed=1;t.textContent='Clique de novo para zerar';setTimeout(()=>{if(t.dataset.armed){delete t.dataset.armed;t.textContent='Zerar estoque'}},4000)}
+  }
+});
+
+renderSetup();renderList();render();
+fetch('api/state').then(r=>r.ok?r.json():null).then(d=>{srvReady=true;
+  if(d&&Array.isArray(d.list)){S=Object.assign({},DEF,d);localStorage.setItem(KEY,JSON.stringify(S));renderSetup();renderList();render()}else save();
+}).catch(()=>{srvReady=true});
+</script>
+</body>
+</html>
