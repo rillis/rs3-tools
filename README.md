@@ -1,6 +1,6 @@
 # rs3-tools
 
-Calculadoras e ferramentas para RuneScape 3, num servidor só (na tela, "RS3 Utilitários"). A página inicial lista os módulos e uma barra no topo leva de um para outro. Cada módulo guarda a própria configuração no servidor.
+Calculadoras e ferramentas para RuneScape 3, num servidor só (na tela, "RS3 Utilitários"). A página inicial lista os módulos e uma barra no topo leva de um para outro. Cada módulo guarda a própria configuração no navegador de quem usa; os botões Exportar e Importar da barra levam a configuração de um navegador para outro.
 
 ## Módulos
 
@@ -31,17 +31,17 @@ Custos e requisitos vêm da wiki do RS3 (página do Anachronia base camp e o mó
 
 ## Como funciona
 
-- `app/server.py`: servidor em Python puro (sem dependências). Entrega as páginas, guarda o estado de cada módulo em `data/<módulo>/state.json` e atualiza os preços do GE a cada `PRICE_REFRESH_HOURS` horas (padrão 6) em `data/prices.json`.
-- `app/static/`: página inicial (`index.html`) e o que é comum a todos os módulos: `shared.css` (cores e barra de navegação) e `shared.js` (monta a barra a partir da lista de módulos).
+- `app/server.py`: servidor em Python puro (sem dependências). Entrega as páginas, consulta os hiscores (até `HISCORE_LIMIT` consultas por minuto por IP, padrão 10, com cache de 1 minuto por nick) e atualiza os preços do GE a cada `PRICE_REFRESH_HOURS` horas (padrão 6) em `data/prices.json`.
+- `app/static/`: página inicial (`index.html`) e o que é comum a todos os módulos: `shared.css` (cores e barra de navegação) e `shared.js` (monta a barra a partir da lista de módulos e cuida de Exportar/Importar).
 - `app/modules/<módulo>/`: um módulo por pasta, servido em `/<módulo>/`. Tem um `index.html` e um `module.json` com `nome`, `descricao`, `ordem`, `itens_ge` (itens do GE cujo preço o módulo usa) e, se precisar, `apelidos_ge` (nome usado na página → nome no GE).
 
-Rotas: `GET /` (página inicial), `GET /health`, `GET /api/modules` (lista de módulos), `GET /api/hiscore?player=<nick>` (skills do jogador nos hiscores oficiais do RS3), `GET /api/prices` (preços em cache, também em `/<módulo>/api/prices`), `GET|PUT /<módulo>/api/state` (configuração salva do módulo).
+Rotas: `GET /` (página inicial), `GET /health`, `GET /api/modules` (lista de módulos), `GET /api/hiscore?player=<nick>` (skills do jogador nos hiscores oficiais do RS3), `GET /api/prices` (preços em cache, também em `/<módulo>/api/prices`).
 
 ## Novo módulo
 
 1. Crie `app/modules/<nome>/` (letras minúsculas, números e hífen) com `index.html` e `module.json`.
 2. No `index.html`, inclua `/shared.css` no `<head>` e `<script src="/shared.js"></script>` logo no começo do `<body>`.
-3. Para salvar a configuração, use `fetch('api/state')` (GET e PUT, caminho relativo). Para preços, `fetch('api/prices')`.
+3. Guarde a configuração no `localStorage` com uma chave própria e coloque essa chave em `<body data-store="chave">` (opcional: `data-store-req="campo"`, um campo que precisa ser lista no arquivo importado) para ganhar Exportar/Importar na barra. Para preços, `fetch('api/prices')`.
 4. Rode `docker compose up -d --build`. O módulo aparece na página inicial e na barra, e os itens novos de `itens_ge` são buscados no GE na hora.
 
 ## Rodar
@@ -50,7 +50,7 @@ Rotas: `GET /` (página inicial), `GET /health`, `GET /api/modules` (lista de m�
 docker compose up -d --build
 ```
 
-A porta do host está no `docker-compose.yml`. Os dados ficam em `./data` (fora do Git).
+A porta do host está no `docker-compose.yml`. O cache de preços fica em `./data` (fora do Git).
 
 ## Atualizar
 
@@ -62,4 +62,4 @@ docker compose up -d --build
 
 ## Testes
 
-Não há testes automatizados. Para conferir, abra a página pela porta local, abra cada módulo pela página inicial e veja se a configuração continua depois de recarregar.
+Não há testes automatizados. Para conferir, abra a página pela porta local, abra cada módulo pela página inicial e veja se a configuração continua depois de recarregar e se Exportar/Importar devolve o mesmo estado.

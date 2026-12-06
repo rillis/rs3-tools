@@ -75,7 +75,7 @@ tfoot td{font-weight:700}
 @media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}}
 </style>
 </head>
-<body>
+<body data-store="rs3-basecamp-v1" data-store-req="list">
 <script src="/shared.js"></script>
 <header class="pad"><div class="in">
   <div><h1>Base camp</h1><p>Anachronia: informe o que tem no estoque e o que quer construir. A distribuição dos workers é a que termina no menor tempo.</p></div>
@@ -173,10 +173,9 @@ const TN={th:'Town Hall',sh:'Storehouse',sq:'Sleeping Quarters'};
 
 const KEY='rs3-basecamp-v1';
 const DEF={th:1,sh:1,sq:1,cc:0,wk:null,have:{},list:[],cust:[0,0,0,0,0,0],spare:'auto'};
-let S=Object.assign({},DEF,JSON.parse(localStorage.getItem(KEY)||'null')||{});
-let srvReady=false,saveT;
-const save=()=>{localStorage.setItem(KEY,JSON.stringify(S));if(!srvReady)return;clearTimeout(saveT);
-  saveT=setTimeout(()=>fetch('api/state',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(S)}).catch(()=>{}),600)};
+let S;try{S=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){S=null}
+S=Object.assign({},DEF,S&&typeof S==='object'?S:{});if(!S.have||typeof S.have!=='object')S.have={};if(!Array.isArray(S.list))S.list=[];if(!Array.isArray(S.cust))S.cust=[0,0,0,0,0,0];
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 const $=s=>document.querySelector(s);
 const fmt=n=>Math.round(n).toLocaleString('pt-BR');
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -314,9 +313,7 @@ document.addEventListener('click',e=>{
 });
 
 renderSetup();renderList();render();
-fetch('api/state').then(r=>r.ok?r.json():null).then(d=>{srvReady=true;
-  if(d&&Array.isArray(d.list)){S=Object.assign({},DEF,d);localStorage.setItem(KEY,JSON.stringify(S));renderSetup();renderList();render()}else save();
-}).catch(()=>{srvReady=true});
+
 </script>
 </body>
 </html>

@@ -1,8 +1,9 @@
-"""Servidor dos utilitários de RS3: página inicial, módulos, estado de cada módulo e preços do GE."""
+"""Servidor dos utilitários de RS3: página inicial, módulos, preços do GE e consulta aos hiscores.
+
+A configuração de cada módulo fica no navegador de quem usa (localStorage), não no servidor."""
 import json
 import os
 import re
-import shutil
 import threading
 import time
 import urllib.error
@@ -25,7 +26,17 @@ SKILLS = ["Overall", "Attack", "Defence", "Strength", "Constitution", "Ranged", 
           "Dungeoneering", "Divination", "Invention", "Archaeology", "Necromancy"]
 PLAYER = re.compile(r"^[A-Za-z0-9 _-]{1,12}$")
 REFRESH = int(os.environ.get("PRICE_REFRESH_HOURS", "6")) * 3600
-MAX_BODY = 2 * 1024 * 1024
+HISCORE_LIMIT = int(os.environ.get("HISCORE_LIMIT", "10"))  # consultas por IP por minuto
+HISCORE_CACHE = 60  # segundos
+SEC_HEADERS = {
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "same-origin",
+    "Content-Security-Policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; "
+                               "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+                               "font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; "
+                               "frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+}
 TZ = ZoneInfo("America/Sao_Paulo")
 MOD_ID = re.compile(r"^[a-z0-9-]+$")
 CTYPES = {
@@ -35,6 +46,9 @@ CTYPES = {
 }
 
 lock = threading.Lock()
+hs_lock = threading.Lock()
+hs_hits = {}   # ip -> horários das últimas consultas
+hs_cache = {}  # nick -> (horário, skills)
 
 
 def log(msg):
@@ -70,19 +84,6 @@ def load_modules():
 MODULES = load_modules()
 ITEMS = sorted({i for m in MODULES.values() for i in m.get("itens_ge", [])})
 ALIASES = {k: v for m in MODULES.values() for k, v in m.get("apelidos_ge", {}).items()}
-
-
-def state_path(mod):
-    return os.path.join(DATA, mod, "state.json")
-
-
-def migrate_old_state():
-    """Versão anterior guardava o estado dos rituais em data/state.json."""
-    old = os.path.join(DATA, "state.json")
-    if os.path.exists(old) and "rituais" in MODULES and not os.path.exists(state_path("rituais")):
-        os.makedirs(os.path.dirname(state_path("rituais")), exist_ok=True)
-        shutil.move(old, state_path("rituais"))
-        log("estado antigo movido para data/rituais/state.json")
 
 
 def fetch_prices():
@@ -121,6 +122,36 @@ def fetch_hiscore(player):
     return skills
 
 
+def hiscore_allowed(ip):
+    now = time.time()
+    with hs_lock:
+        hits = [t for t in hs_hits.get(ip, []) if now - t < 60]
+        if len(hits) >= HISCORE_LIMIT:
+            hs_hits[ip] = hits
+            return False
+        hits.append(now)
+        hs_hits[ip] = hits
+        if len(hs_hits) > 5000:  # não deixa a tabela crescer sem fim
+            for k in [k for k, v in hs_hits.items() if not v or now - v[-1] >= 60]:
+                del hs_hits[k]
+        return True
+
+
+def hiscore_cached(player):
+    key = player.lower()
+    now = time.time()
+    with hs_lock:
+        hit = hs_cache.get(key)
+        if hit and now - hit[0] < HISCORE_CACHE:
+            return hit[1]
+    skills = fetch_hiscore(player)
+    with hs_lock:
+        if len(hs_cache) > 1000:
+            hs_cache.clear()
+        hs_cache[key] = (now, skills)
+    return skills
+
+
 def price_loop():
     while True:
         cached = read_json(PRICES, {})
@@ -156,7 +187,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
-        for k, v in (extra or {}).items():
+        for k, v in {**SEC_HEADERS, **(extra or {})}.items():
             self.send_header(k, v)
         self.end_headers()
         self.wfile.write(body)
@@ -181,9 +212,6 @@ class Handler(BaseHTTPRequestHandler):
         mod, rest, path = self.route()
         if mod and rest is None:
             self.send(301, b"", "text/plain", {"Location": f"/{mod}/"})
-        elif mod and rest == "api/state":
-            with lock:
-                self.send(200, read_json(state_path(mod), {}))
         elif mod and rest == "api/prices" or path == "/api/prices":
             with lock:
                 cached = read_json(PRICES, {})
@@ -197,8 +225,12 @@ class Handler(BaseHTTPRequestHandler):
             if not PLAYER.match(player):
                 self.send(400, {"status": "nick_invalido"})
                 return
+            ip = self.headers.get("CF-Connecting-IP") or self.client_address[0]
+            if not hiscore_allowed(ip):
+                self.send(429, {"status": "muitas_consultas"}, extra={"Retry-After": "60"})
+                return
             try:
-                skills = fetch_hiscore(player)
+                skills = hiscore_cached(player)
             except Exception as exc:
                 log(f"falha nos hiscores: {exc}")
                 self.send(502, {"status": "erro"})
@@ -213,31 +245,9 @@ class Handler(BaseHTTPRequestHandler):
         else:
             self.send_file(STATIC, rest)
 
-    def do_PUT(self):
-        mod, rest, _ = self.route()
-        if not mod or rest != "api/state":
-            self.send(404, {"status": "not_found"})
-            return
-        size = int(self.headers.get("Content-Length") or 0)
-        if size <= 0 or size > MAX_BODY:
-            self.send(413, {"status": "tamanho_invalido"})
-            return
-        try:
-            state = json.loads(self.rfile.read(size))
-        except ValueError:
-            self.send(400, {"status": "json_invalido"})
-            return
-        if not isinstance(state, dict):
-            self.send(400, {"status": "estado_invalido"})
-            return
-        with lock:
-            write_json(state_path(mod), state)
-        self.send(200, {"status": "ok"})
-
 
 if __name__ == "__main__":
     os.makedirs(DATA, exist_ok=True)
-    migrate_old_state()
     threading.Thread(target=price_loop, daemon=True).start()
     port = int(os.environ.get("PORT", "8000"))
     log(f"ouvindo na porta {port} ({', '.join(MODULES) or 'sem módulos'})")

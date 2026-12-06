@@ -106,7 +106,7 @@ input[type=text]#rsn{background:var(--bg);border:1px solid var(--line);border-ra
 @media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}}
 </style>
 </head>
-<body>
+<body data-store="rs3-rituais-v1" data-store-req="rows">
 <script src="/shared.js"></script>
 <header class="pad"><div class="in">
   <div><h1>Calculadora de rituais</h1><p>Necromancy (RS3): focus, ghostly ink, ectoplasm, ritual candles e durabilidade de cada glyph, com a combinação de Multiply que dá mais saída gastando menos.</p></div>
@@ -268,9 +268,7 @@ const gp=n=>{const a=Math.abs(n),s=n<0?'−':'';return a>=1e9?s+fmt(a/1e9,2)+' B
 const dur=t=>{t=Math.round(t);const h=Math.floor(t/3600),m=Math.floor(t%3600/60),s=t%60;return h?h+'h '+m+'min':m?m+'min '+s+'s':s+'s'};
 const roman=['','I','II','III'];
 const short=n=>{const x=G[n];return x.c[0]+(x.c==='Ch'?'h':x.c==='Co'?'o':'')+' '+roman[x.tier]};
-let saveT=null,srvReady=false;
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
- if(!srvReady)return;clearTimeout(saveT);saveT=setTimeout(()=>{fetch('api/state',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(S)}).catch(()=>{})},600)};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 const P=it=>{if(!it)return 0;const v=S.prices[it];return v!==undefined&&v!==''?+v:(PRICE0[it]||0)};
 const xpAt=L=>{let p=0;for(let l=1;l<L;l++)p+=Math.floor(l+300*2**(l/7));return Math.floor(p/4)};
 const XPT=[0];for(let L=1;L<=120;L++)XPT[L]=xpAt(L);
@@ -565,6 +563,7 @@ async function hsync(){const nick=($('#rsn').value||'').trim(),b=$('#hsync');
  S.rsn=nick;b.disabled=true;b.textContent='Buscando…';hsNote('Buscando '+nick+' nos hiscores…');
  try{const r=await fetch('/api/hiscore?player='+encodeURIComponent(nick));const d=await r.json().catch(()=>({}));
   if(r.status===404){hsNote('Nick não encontrado nos hiscores.',true);return}
+  if(r.status===429){hsNote('Muitas consultas seguidas. Espere um minuto e tente de novo.',true);return}
   if(!r.ok||!d.skills){hsNote('Não deu para falar com os hiscores agora. Tente de novo mais tarde.',true);return}
   const n=d.skills.Necromancy;
   if(!n||n.xp<0){hsNote(nick+' não aparece no ranking de Necromancy dos hiscores (XP baixo demais para o ranking). Preencha à mão.',true);return}
@@ -624,10 +623,6 @@ fig.addEventListener('keydown',e=>{const t=e.target.closest('[data-spot]');if(t&
 $('#curend').addEventListener('click',()=>{if(!siteEnd)return;S.cur=siteEnd.map(x=>x&&{g:x.g,d:String(x.d)});render()});
 $('#curclr').addEventListener('click',()=>{S.cur=[];render()});
 renderRows();render();renderPrices(last);
-// estado e preços guardados no servidor
-fetch('api/state').then(r=>r.ok?r.json():null).then(d=>{srvReady=true;if(!d||!Array.isArray(d.rows)){save();return}
- S=Object.assign({},DEF,{rows:EXAMPLE(),prices:{},have:{},useProd:false},d);if(!S.have)S.have={};if(!S.expand)S.expand={};
- if(!Array.isArray(S.cur))S.cur=[];syncForm();$('#useProd').checked=!!S.useProd;renderRows();render();renderPrices(last)}).catch(()=>{srvReady=true});
 fetch('api/prices').then(r=>r.ok?r.json():null).then(d=>{if(!d||!d.prices)return;Object.assign(PRICE0,d.prices);if(d.updated)$('#pdate').textContent=d.updated;render();renderPrices(last)}).catch(()=>{});
 }
 </script>
