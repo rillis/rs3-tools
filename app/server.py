@@ -4,6 +4,7 @@ A configuração de cada módulo fica no navegador de quem usa (localStorage), n
 import json
 import os
 import re
+import unicodedata
 import threading
 import time
 import urllib.error
@@ -19,6 +20,9 @@ MODULES_DIR = os.path.join(BASE, "modules")
 DATA = os.environ.get("DATA_DIR", "/data")
 PRICES = os.path.join(DATA, "prices.json")
 PRICE_URL = "https://chisel.weirdgloop.org/gazproj/gazbot/rs_dump.json"  # todos os itens do GE
+ICON_URL = "https://secure.runescape.com/m=itemdb_rs/obj_sprite.gif?id={}"  # ícone oficial do item
+ICONS = os.path.join(DATA, "icons")
+ICON_MAX = 256 * 1024
 HISCORE_URL = "https://secure.runescape.com/m=hiscore/index_lite.ws"
 SKILLS = ["Overall", "Attack", "Defence", "Strength", "Constitution", "Ranged", "Prayer", "Magic", "Cooking",
           "Woodcutting", "Fletching", "Fishing", "Firemaking", "Crafting", "Smithing", "Mining", "Herblore",
@@ -91,39 +95,106 @@ def fetch_prices():
     req = urllib.request.Request(PRICE_URL, headers={"User-Agent": "rs3-utils/1.0"})
     with urllib.request.urlopen(req, timeout=60) as resp:
         data = json.loads(resp.read(PRICE_MAX + 1)[:PRICE_MAX])
-    prices = {}
+    prices, items = {}, []
     for info in data.values():
         if isinstance(info, dict) and isinstance(info.get("name"), str) and isinstance(info.get("price"), (int, float)):
             prices[info["name"]] = info["price"]
+            if isinstance(info.get("id"), int):
+                pt = info.get("name_pt") if isinstance(info.get("name_pt"), str) else ""
+                items.append([info["id"], info["name"], pt])
     for alias, name in ALIASES.items():
         prices[alias] = prices.get(name, 0)
-    return prices
+    return prices, items
 
 
 refresh_lock = threading.Lock()
 
 
-def refresh_prices():
+def refresh_prices(force=False):
     """Atualiza na hora, respeitando o intervalo mínimo. Devolve (código HTTP, corpo)."""
     if not refresh_lock.acquire(blocking=False):
         return 429, {"status": "atualizando", "retry_in": 5}
     try:
         wait = int(PRICE_COOLDOWN - (time.time() - read_json(PRICES, {}).get("ts", 0)))
-        if wait > 0:
+        if wait > 0 and not force:
             return 429, {"status": "aguarde", "retry_in": wait}
         try:
-            prices = fetch_prices()
+            prices, items = fetch_prices()
         except Exception as exc:
             log(f"falha ao buscar preços: {exc}")
             return 502, {"status": "erro"}
         if not prices:
             return 502, {"status": "erro"}
         with lock:
-            write_json(PRICES, {"ts": time.time(), "updated": datetime.now(TZ).strftime("%Y-%m-%d %H:%M"), "prices": prices})
+            write_json(PRICES, {"ts": time.time(), "updated": datetime.now(TZ).strftime("%Y-%m-%d %H:%M"), "prices": prices, "items": items})
         log(f"preços atualizados ({len(prices)} itens)")
         return 200, prices_body()
     finally:
         refresh_lock.release()
+
+
+def norm(text):
+    """Minúsculas e sem acento, para a busca achar "runa da morte" e "Runa da Morte"."""
+    return "".join(c for c in unicodedata.normalize("NFD", text.lower()) if unicodedata.category(c) != "Mn")
+
+
+item_cache = {"ts": None, "items": [], "by_id": {}}
+
+
+def item_index():
+    """Itens do GE (id, nome, nome em português, preço), relidos quando o cache de preços muda."""
+    with lock:
+        try:
+            mtime = os.path.getmtime(PRICES)
+        except OSError:
+            return item_cache
+        if item_cache["ts"] != mtime:
+            cached = read_json(PRICES, {})
+            prices = cached.get("prices", {})
+            items = [{"id": i, "nome": n, "pt": pt, "preco": prices.get(n, 0), "_k": norm(n), "_kp": norm(pt)}
+                     for i, n, pt in cached.get("items", [])]
+            item_cache.update(ts=mtime, items=items, by_id={it["id"]: it for it in items})
+        return item_cache
+
+
+def public(it):
+    return {k: v for k, v in it.items() if not k.startswith("_")}
+
+
+def search_items(q, limit=20):
+    q = norm(q.strip())
+    if len(q) < 2:
+        return []
+    hits = []
+    for it in item_index()["items"]:
+        for key in (it["_k"], it["_kp"]):
+            pos = key.find(q)
+            if pos >= 0:
+                # primeiro quem começa com o texto, depois começo de palavra, depois o resto; nomes curtos antes
+                rank = 0 if pos == 0 else 1 if key[pos - 1] == " " else 2
+                hits.append((rank, len(it["_k"]), it["nome"], it))
+                break
+    hits.sort(key=lambda h: h[:3])
+    return [public(h[3]) for h in hits[:limit]]
+
+
+def item_icon(item_id):
+    """GIF oficial do item, baixado uma vez e guardado no disco."""
+    path = os.path.join(ICONS, f"{item_id}.gif")
+    if os.path.isfile(path):
+        with open(path, "rb") as fh:
+            return fh.read()
+    req = urllib.request.Request(ICON_URL.format(item_id), headers={"User-Agent": "rs3-utils/1.0"})
+    with urllib.request.urlopen(req, timeout=15) as resp:
+        body = resp.read(ICON_MAX + 1)
+        if resp.headers.get_content_type() != "image/gif" or len(body) > ICON_MAX:
+            raise ValueError("resposta inesperada")
+    os.makedirs(ICONS, exist_ok=True)
+    tmp = f"{path}.{threading.get_ident()}.tmp"
+    with open(tmp, "wb") as fh:
+        fh.write(body)
+    os.replace(tmp, path)
+    return body
 
 
 def prices_body():
@@ -195,8 +266,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(code)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
-        self.send_header("Cache-Control", "no-store")
-        for k, v in {**SEC_HEADERS, **(extra or {})}.items():
+        for k, v in {"Cache-Control": "no-store", **SEC_HEADERS, **(extra or {})}.items():
             self.send_header(k, v)
         self.end_headers()
         self.wfile.write(body)
@@ -246,6 +316,27 @@ class Handler(BaseHTTPRequestHandler):
                 self.send(404, {"status": "nao_encontrado"})
             else:
                 self.send(200, {"status": "ok", "player": player, "skills": skills})
+        elif path == "/api/items":
+            qs = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+            if "ids" in qs:  # preço atual dos itens já escolhidos
+                by_id = item_index()["by_id"]
+                ids = [int(x) for x in qs["ids"][0].split(",")[:500] if x.isdigit()]
+                self.send(200, {"itens": [public(by_id[i]) for i in ids if i in by_id], "updated": prices_body()["updated"]})
+            else:
+                self.send(200, {"itens": search_items(qs.get("q", [""])[0][:60])})
+        elif path.startswith("/api/icon/"):
+            m = re.fullmatch(r"/api/icon/(\d{1,7})\.gif", path)
+            item_id = int(m.group(1)) if m else None
+            if item_id is None or item_id not in item_index()["by_id"]:
+                self.send(404, {"status": "not_found"})
+                return
+            try:
+                body = item_icon(item_id)
+            except Exception as exc:
+                log(f"falha no ícone {item_id}: {exc}")
+                self.send(502, {"status": "erro"})
+                return
+            self.send(200, body, "image/gif", {"Cache-Control": "public, max-age=604800"})
         elif path == "/api/modules":
             self.send(200, [{"id": k, "nome": m.get("nome", k), "descricao": m.get("descricao", ""),
                              "ordem": m.get("ordem", 99)} for k, m in MODULES.items()])
@@ -264,8 +355,8 @@ class Handler(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     os.makedirs(DATA, exist_ok=True)
-    if not os.path.exists(PRICES):  # primeira vez: sem cache nenhum, busca uma vez
-        refresh_prices()
+    if "items" not in read_json(PRICES, {}):  # primeira vez (ou cache sem a lista de itens): busca uma vez
+        refresh_prices(force=True)
     port = int(os.environ.get("PORT", "8000"))
     log(f"ouvindo na porta {port} ({', '.join(MODULES) or 'sem módulos'})")
     ThreadingHTTPServer(("0.0.0.0", port), Handler).serve_forever()

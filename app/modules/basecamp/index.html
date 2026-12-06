@@ -42,6 +42,8 @@ button:hover{border-color:var(--vio)}
 .ico{width:28px;height:28px;image-rendering:auto;flex:none}
 .ico.s{width:20px;height:20px;vertical-align:-4px}
 .stock{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
+.stock .sc small{display:block;font-size:12px;color:var(--ecto);text-align:right;padding:2px 8px 0;font-variant-numeric:tabular-nums;min-height:0}
+.stock .sc small:empty{display:none}
 .stock label{flex-direction:row;align-items:center;gap:8px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 8px}
 .stock input{border:0;padding:4px 2px;text-align:right;font-variant-numeric:tabular-nums;background:transparent}
 .stock input:focus-visible{outline:none}
@@ -74,6 +76,10 @@ tfoot td{font-weight:700}
 .note{font-size:13px;color:var(--mute);margin-top:10px}
 .err{color:var(--bad);font-weight:600;font-size:14px;margin-top:10px}
 .big{font:700 22px/1.25 Cinzel,Georgia,serif;margin:0 0 12px}
+.lockbar{background:var(--bg);border:1px solid var(--acc);border-radius:9px;padding:10px 12px;margin-top:12px;font-size:14px}
+.lockbar b{color:var(--acc)}
+button.pri{background:var(--vio);border-color:var(--vio);color:#fff;font-weight:600}
+input:disabled,select:disabled,button:disabled{opacity:.6;cursor:not-allowed}
 .btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
 @media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}}
 </style>
@@ -187,6 +193,7 @@ const DEF={th:1,sh:1,sq:1,cc:0,wk:null,have:{},list:[],cust:[0,0,0,0,0,0],spare:
 let S;try{S=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){S=null}
 S=Object.assign({},DEF,S&&typeof S==='object'?S:{});if(!S.have||typeof S.have!=='object')S.have={};if(!Array.isArray(S.list))S.list=[];if(!Array.isArray(S.cust))S.cust=[0,0,0,0,0,0];
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+if(S.lock&&!(Array.isArray(S.lock.w)&&S.lock.w.length===6&&+S.lock.at>0))delete S.lock;
 const $=s=>document.querySelector(s);
 const fmt=n=>Math.round(n).toLocaleString('pt-BR');
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -194,8 +201,9 @@ const maxWorkers=()=>10+SQW[S.sq]+CCW[S.cc];
 const workers=()=>Math.max(1,Math.min(70,S.wk||maxWorkers()));
 const dur=t=>{const m=t*TICK_MIN;if(!m)return'agora';const d=Math.floor(m/1440),h=Math.floor(m%1440/60),mi=m%60;
   return [d&&d+'d',h&&h+'h',mi&&mi+'min'].filter(Boolean).join(' ')};
-const whenS=t=>new Date(Date.now()+t*TICK_MIN*60000).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}).replace(',','');
-const when=t=>{const d=new Date(Date.now()+t*TICK_MIN*60000);
+const TICK_MS=TICK_MIN*60000;
+const whenS=ms=>new Date(ms).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}).replace(',','');
+const when=ms=>{const d=new Date(ms);
   return d.toLocaleString('pt-BR',{weekday:'short',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})};
 
 // menor número de ciclos de 10 min e quantos workers em cada recurso para chegar nele
@@ -225,7 +233,7 @@ function renderSetup(){
   $('#cc').innerHTML=opt(4,i=>(i?'Tier '+i:'Nenhum')+(CCW[i]?' · +'+CCW[i]:''));
   for(const k of['th','sh','sq','cc'])$('#'+k).value=S[k];
   $('#wk').value=S.wk||'';$('#wk').placeholder=maxWorkers();
-  $('#stock').innerHTML=R.map(r=>`<label>${icon(r)}<input type="text" inputmode="numeric" data-r="${r}" value="${S.have[r]?fmt(S.have[r]):''}" placeholder="0" aria-label="${RN[r]}"></label>`).join('');
+  $('#stock').innerHTML=R.map(r=>`<div class="sc"><label>${icon(r)}<input type="text" inputmode="numeric" data-r="${r}" value="${S.have[r]?fmt(S.have[r]):''}" placeholder="0" aria-label="${RN[r]}"></label><small data-est="${r}"></small></div>`).join('');
   const groups=[...new Set(B.map(b=>b.g))];
   $('#pick').innerHTML=groups.map(g=>`<optgroup label="${g}">`+B.filter(b=>b.g===g).map(b=>`<option value="${b.id}">${esc(b.n)}</option>`).join('')+'</optgroup>').join('');
   const nxt=B.find(b=>!S.list.some(x=>x.id===b.id)&&b.id.match(/^(th|sh|sq)\d$/)&&+b.id.slice(-1)===S[b.id.slice(0,2)]+1);
@@ -249,52 +257,72 @@ function renderList(){
 }
 
 function render(){
-  const W=workers(),cap=CAP[S.sh],need=totals();
+  const W=workers(),cap=CAP[S.sh],need=totals(),L=S.lock;
   const have=R.map(r=>+S.have[r]||0);
-  const miss=need.map((n,i)=>Math.max(0,n-have[i]));
+  // travado: estoque estimado = o da trava + o que os workers entregaram desde então (até o limite do Storehouse)
+  const el=L?Math.max(0,Math.floor((Date.now()-L.at)/TICK_MS)):0;
+  const now=L?have.map((h,i)=>Math.max(h,Math.min(cap,h+PER_TICK*(L.w[i]||0)*el))):have;
+  const miss=need.map((n,i)=>Math.max(0,n-now[i]));
   const over=R.filter((r,i)=>need[i]>cap);
-  const p=plan(miss,W);
   $('#wknote').textContent=`Pelos tiers, você tem ${maxWorkers()} workers. Deixe o campo Workers vazio para usar esse número, ou digite outro se tiver menos livres.`;
-  $('#capnote').textContent=`Capacidade do Storehouse: ${fmt(cap)} de cada recurso.`+(R.some((r,i)=>have[i]>cap)?' Algum valor está acima disso; confira.':'');
+  $('#capnote').textContent=L?`Travado em ${when(L.at)}. Os campos mostram o estoque na hora da trava; embaixo, o estimado agora.`
+    :`Capacidade do Storehouse: ${fmt(cap)} de cada recurso.`+(R.some((r,i)=>have[i]>cap)?' Algum valor está acima disso; confira.':'');
+  document.querySelectorAll('[data-est]').forEach(e=>{const i=R.indexOf(e.dataset.est);e.textContent=L?'agora ≈ '+fmt(now[i]):''});
+  document.querySelectorAll('#stock input,.set select,.set input,#list input,#list button,#pick,#addb,#clr').forEach(e=>e.disabled=!!L);
 
   const kp=[];let html='';
-  if(!S.list.length){html='<p class="note">Adicione uma construção para ver a distribuição.</p>'}
-  else if(!p){html=`<p class="err">São ${miss.filter(m=>m>0).length} recursos faltando e só ${W} workers: precisa de pelo menos um worker em cada.</p>`}
-  else{
-    let spare=W-p.w.reduce((a,b)=>a+b,0);
-    const w=p.w.slice();
-    const times=R.map((r,i)=>w[i]?Math.ceil(miss[i]/(PER_TICK*w[i])):0);
-    const neck=times.map(t=>t===p.T&&t>0);
-    const sw=R.map(()=>0);
-    if(spare>0&&S.spare!=='none'){
-      if(S.spare==='auto'){ // sobra vai para quem demora mais, para folgar o gargalo
-        for(let k=0;k<spare;k++){let bi=-1,bt=-1;R.forEach((r,i)=>{if(w[i]+sw[i]>0){const t=miss[i]/(w[i]+sw[i]);if(t>bt){bt=t;bi=i}}});if(bi<0)break;sw[bi]++}
-      }else sw[R.indexOf(S.spare)]=spare;
-      spare-=sw.reduce((a,b)=>a+b,0);
+  let fin,T,finAt,spare=0,sw=R.map(()=>0);
+  if(!S.list.length&&!L){html='<p class="note">Adicione uma construção para ver a distribuição.</p>'}
+  else if(L){fin=L.w.slice();T=Math.max(0,...R.map((r,i)=>miss[i]&&fin[i]?Math.ceil(miss[i]/(PER_TICK*fin[i])):0));finAt=L.at+L.T*TICK_MS}
+  else{const p=plan(miss,W);
+    if(!p)html=`<p class="err">São ${miss.filter(m=>m>0).length} recursos faltando e só ${W} workers: precisa de pelo menos um worker em cada.</p>`;
+    else{
+      spare=W-p.w.reduce((a,b)=>a+b,0);
+      const w=p.w;
+      if(spare>0&&S.spare!=='none'){
+        if(S.spare==='auto'){ // sobra vai para quem demora mais, para folgar o gargalo
+          for(let k=0;k<spare;k++){let bi=-1,bt=-1;R.forEach((r,i)=>{if(w[i]+sw[i]>0){const t=miss[i]/(w[i]+sw[i]);if(t>bt){bt=t;bi=i}}});if(bi<0)break;sw[bi]++}
+        }else sw[R.indexOf(S.spare)]=spare;
+        spare-=sw.reduce((a,b)=>a+b,0);
+      }
+      fin=R.map((r,i)=>w[i]+sw[i]);T=p.T;finAt=Date.now()+T*TICK_MS;
     }
-    const fin=R.map((r,i)=>w[i]+sw[i]);
-    const done=p.T===0;
-    html+=done?`<p class="big ok">Já dá para construir.</p>`:`<p class="big">${dur(p.T)} <span style="font:500 15px Inter,sans-serif;color:var(--mute)">· termina por volta de ${when(p.T)}</span></p>`;
+  }
+  if(fin){
+    const tl=i=>miss[i]?Math.ceil(miss[i]/(PER_TICK*Math.max(1,fin[i]))):0;
+    const neck=R.map((r,i)=>T>0&&tl(i)===T);
+    const done=T===0;
+    html+=done?`<p class="big ok">${L?'Já deve dar para construir.':'Já dá para construir.'}</p>`
+      :`<p class="big">${dur(T)} <span style="font:500 15px Inter,sans-serif;color:var(--mute)">· termina por volta de ${when(finAt)}</span></p>`;
     html+=`<div class="tiles">`+R.map((r,i)=>`<div class="tile${fin[i]?'':' zero'}${neck[i]?' neck':''}" title="${RN[r]}">
-      <a class="wl ico-l" href="${wikiUrl(RPAGE(r))}" target="_blank" rel="noopener" title="${RN[r]} na wiki"><img src="img/${r}.png" alt="${RN[r]}"></a><b>${fin[i]}</b><span>${miss[i]?dur(Math.ceil(miss[i]/(PER_TICK*Math.max(1,fin[i]))))||'—':'ok'}</span></div>`).join('')+`</div>`;
-    if(spare>0)html+=`<p class="note">${spare} worker${spare>1?'s':''} sem uso: não encurta o tempo.</p>`;
-    if(S.spare!=='none'&&sw.some(Boolean))html+=`<p class="note">${sw.reduce((a,b)=>a+b,0)} worker(s) a mais do que o mínimo; eles não mudam o tempo total, só adiantam o recurso onde estão.</p>`;
-    html+=`<label style="margin-top:10px">Workers que sobram<select id="spare">
-      <option value="auto">Nos recursos da construção</option><option value="none">Deixar livres</option>
-      ${R.map(r=>`<option value="${r}">Tudo em ${RN[r]}</option>`).join('')}</select></label>`;
-    html+=`<div class="scroll"><table><thead><tr><th>Recurso</th><th>Tenho</th><th>Precisa</th><th>Falta</th><th>Workers</th><th>Tempo</th></tr></thead><tbody>`+
-      R.map((r,i)=>need[i]||have[i]?`<tr><td>${iconL(r,'s')}</td><td>${fmt(have[i])}</td><td class="${need[i]>cap?'bad':''}">${fmt(need[i])}</td>
+      <a class="wl ico-l" href="${wikiUrl(RPAGE(r))}" target="_blank" rel="noopener" title="${RN[r]} na wiki"><img src="img/${r}.png" alt="${RN[r]}"></a><b>${fin[i]}</b><span>${miss[i]?dur(tl(i)):'ok'}</span></div>`).join('')+`</div>`;
+    if(L){
+      html+=`<div class="lockbar"><b>Travado</b> em ${when(L.at)}: o horário e o estoque estimado contam a partir daí.
+        <div class="btns"><button id="unlockest" class="pri">Destravar e usar o estimado</button><button id="unlock">Destravar</button></div></div>`;
+    }else{
+      if(spare>0)html+=`<p class="note">${spare} worker${spare>1?'s':''} sem uso: não encurta o tempo.</p>`;
+      if(S.spare!=='none'&&sw.some(Boolean))html+=`<p class="note">${sw.reduce((a,b)=>a+b,0)} worker(s) a mais do que o mínimo; eles não mudam o tempo total, só adiantam o recurso onde estão.</p>`;
+      html+=`<label style="margin-top:10px">Workers que sobram<select id="spare">
+        <option value="auto">Nos recursos da construção</option><option value="none">Deixar livres</option>
+        ${R.map(r=>`<option value="${r}">Tudo em ${RN[r]}</option>`).join('')}</select></label>`;
+      if(!done)html+=`<div class="btns"><button id="lock" class="pri">Travar: coloquei os workers</button></div>
+        <p class="note">Depois de colocar os workers no Giles, trave: o horário para de andar e o estoque passa a ser estimado a partir de agora.</p>`;
+    }
+    html+=`<div class="scroll"><table><thead><tr><th>Recurso</th><th>${L?'Agora (est.)':'Tenho'}</th><th>Precisa</th><th>Falta</th><th>Workers</th><th>Tempo</th></tr></thead><tbody>`+
+      R.map((r,i)=>need[i]||now[i]?`<tr><td>${iconL(r,'s')}</td><td>${fmt(now[i])}</td><td class="${need[i]>cap?'bad':''}">${fmt(need[i])}</td>
         <td class="${miss[i]?'':'ok'}">${miss[i]?fmt(miss[i]):'ok'}</td><td>${fin[i]||'—'}</td>
-        <td class="${neck[i]?'acc':''}">${miss[i]?dur(Math.ceil(miss[i]/(PER_TICK*Math.max(1,fin[i])))):'—'}</td></tr>`:'').join('')+
-      `</tbody><tfoot><tr><td>Total</td><td>${fmt(have.reduce((a,b)=>a+b,0))}</td><td>${fmt(need.reduce((a,b)=>a+b,0))}</td><td>${fmt(miss.reduce((a,b)=>a+b,0))}</td><td>${fin.reduce((a,b)=>a+b,0)}/${W}</td><td>${dur(p.T)}</td></tr></tfoot></table></div>`;
+        <td class="${neck[i]?'acc':''}">${miss[i]?dur(tl(i)):'—'}</td></tr>`:'').join('')+
+      `</tbody><tfoot><tr><td>Total</td><td>${fmt(now.reduce((a,b)=>a+b,0))}</td><td>${fmt(need.reduce((a,b)=>a+b,0))}</td><td>${fmt(miss.reduce((a,b)=>a+b,0))}</td><td>${fin.reduce((a,b)=>a+b,0)}/${W}</td><td>${dur(T)}</td></tr></tfoot></table></div>`;
     if(over.length)html+=`<p class="err">Precisa de mais ${over.map(r=>RN[r]).join(', ')} do que cabe no Storehouse (${fmt(cap)}). Melhore o Storehouse ou construa em partes.</p>`;
     html+=`<p class="note">Cada worker junta 60 por hora, entregues de 10 em 10 minutos. O horário pode variar uns 10 minutos, conforme o ciclo do mundo. Em laranja, o recurso que define o tempo.</p>`;
-    kp.push([done?'pronto':dur(p.T),'até terminar',done?'ok':''],[done?'—':whenS(p.T),'previsão'],[`${fin.reduce((a,b)=>a+b,0)}/${W}`,'workers usados'],[fmt(miss.reduce((a,b)=>a+b,0)),'recursos faltando',over.length?'bad':'']);
+    kp.push([done?'pronto':dur(T),'até terminar',done?'ok':''],[done?'—':whenS(finAt),L?'previsão (travado)':'previsão'],[`${fin.reduce((a,b)=>a+b,0)}/${W}`,'workers usados'],[fmt(miss.reduce((a,b)=>a+b,0)),'recursos faltando',over.length?'bad':'']);
+    render.fin=fin;render.T=T;render.now=now;
   }
   $('#res').innerHTML=html;
   if($('#spare'))$('#spare').value=S.spare;
   $('#kpis').innerHTML=kp.map(([b,s,c])=>`<div class="kpi ${c||''}"><b>${b}</b><span>${s}</span></div>`).join('');
 }
+setInterval(()=>{if(S.lock)render()},30000);
 
 const num=v=>{const n=parseInt(String(v).replace(/\D/g,''),10);return isNaN(n)?0:n};
 document.addEventListener('input',e=>{
@@ -317,6 +345,10 @@ document.addEventListener('click',e=>{
   if(t.id==='addb'){const id=$('#pick').value;const ex=S.list.find(x=>x.id===id);
     if(ex&&id!=='cust')ex.q=(ex.q||1)+1;else if(!ex)S.list.push({id,q:1});save();renderList();render();renderSetup()}
   else if(t.dataset.del!=null){S.list.splice(+t.dataset.del,1);save();renderList();render();renderSetup()}
+  else if(t.id==='lock'&&render.fin){S.lock={at:Date.now(),w:render.fin.slice(),T:render.T};save();render()}
+  else if(t.id==='unlock'||t.id==='unlockest'){
+    if(t.id==='unlockest')R.forEach((r,i)=>S.have[r]=render.now[i]);
+    delete S.lock;save();renderSetup();render()}
   else if(t.id==='clr'){
     if(t.dataset.armed){S.have={};delete t.dataset.armed;t.textContent='Zerar estoque';save();renderSetup();render()}
     else{t.dataset.armed=1;t.textContent='Clique de novo para zerar';setTimeout(()=>{if(t.dataset.armed){delete t.dataset.armed;t.textContent='Zerar estoque'}},4000)}

@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Checklist · RS3 Utilitários</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="stylesheet" href="/shared.css">
+<style>
+/* VOICE shopping list before a grind or a build: what is still missing and what it costs
+   PICTURE the in-game item sprites next to each line, like the bank
+   COLOUR same night-violet as the other modules; ecto green = done, candle orange = missing
+   LAYOUT one wide column: search on top, the list right below */
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;margin:0}
+.pad{padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px))}
+header{background:var(--band);color:#efe8ff;padding-bottom:22px}
+header .in{max-width:1100px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:18px 40px;align-items:end}
+@media(max-width:800px){header .in{grid-template-columns:minmax(0,1fr)}}
+h1{font:700 clamp(30px,4vw,44px)/1.05 Cinzel,Georgia,serif;margin:0}
+header p{margin:6px 0 0;color:#c9bde6;max-width:60ch}
+.kpis{display:grid;grid-template-columns:repeat(3,max-content);gap:10px 30px}
+.kpi b{display:block;font:700 clamp(20px,2.4vw,28px)/1.1 Cinzel,Georgia,serif;color:#fff;white-space:nowrap}
+.kpi span{font-size:13px;color:#b9abd9}
+.kpi.ok b{color:#7ff0b5}.kpi.bad b{color:#ffb08a}
+main{max-width:1100px;margin:0 auto;padding-block:22px 40px}
+section{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px}
+section+section{margin-top:16px}
+h2{font:700 20px/1.2 Cinzel,Georgia,serif;margin:0 0 12px}
+input,select,button{font:inherit;font-size:15px;color:var(--ink)}
+input[type=text],input[type=search],select{background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:7px 8px;width:100%}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid var(--vio);outline-offset:1px}
+button{background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:7px 12px;cursor:pointer}
+button:hover{border-color:var(--vio)}
+.srch{position:relative}
+.srch input{padding:10px 12px;font-size:16px}
+.sug{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:5;background:var(--bg);border:1px solid var(--line);border-radius:9px;box-shadow:0 8px 24px rgb(0 0 0 / .25);max-height:min(60vh,440px);overflow:auto;margin:0;padding:4px;list-style:none}
+.sug[hidden]{display:none}
+.sug li{display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:10px;align-items:center;padding:6px 8px;border-radius:6px;cursor:pointer}
+.sug li[aria-selected=true],.sug li:hover{background:color-mix(in srgb,var(--vio) 16%,transparent)}
+.sug .nm{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sug .pt{display:block;font-size:12px;color:var(--mute);font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sug .pr{font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap}
+.sug .none{grid-template-columns:minmax(0,1fr);color:var(--mute)}
+.spr{width:36px;height:32px;object-fit:contain;image-rendering:pixelated;display:block}
+.spr.e{display:grid;place-items:center;border:1px dashed var(--line);border-radius:6px;font-size:11px;color:var(--mute);width:32px;height:32px}
+.hint{font-size:13px;color:var(--mute);margin:8px 0 0}
+.bar{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin-bottom:10px}
+.bar label{display:flex;gap:6px;align-items:center;font-size:14px;color:var(--mute)}
+.bar select{width:auto;padding:5px 8px;font-size:14px}
+.bar .sp{flex:1}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;vertical-align:middle}
+th{font-size:13px;color:var(--mute);font-weight:600}
+th.l,td.l{text-align:left}
+td.ic{width:44px;padding-right:0}
+td.nm{white-space:normal;min-width:12em;font-weight:600}
+td.nm .pt{display:block;font-size:12px;color:var(--mute);font-weight:400}
+td input[type=text]{width:7.5em;text-align:right;padding:5px 7px;background:var(--bg);border:1px solid var(--line);border-radius:6px;font-variant-numeric:tabular-nums}
+tr.done td{background:color-mix(in srgb,var(--ecto) 9%,transparent)}
+tr.done .spr{opacity:.7}
+.sink tr.done td{background:none;color:var(--mute)}
+.sink tr.done td.nm,.sink tr.done td.nm a,.sink tr.done td:nth-child(n+5){text-decoration:line-through;text-decoration-color:var(--mute)}
+.sink tr.done td.ok{color:var(--mute)}
+.sink tr.done .spr{opacity:.45;filter:grayscale(1)}
+.sink tr.done input{color:var(--mute)}
+tr.sep button{border:0;background:none;padding:2px 0;font:inherit;color:inherit;display:inline-flex;gap:6px;align-items:center}
+tr.sep button:hover{color:var(--vio)}
+tr.sep .car{display:inline-block;transition:transform .15s;font-size:11px}
+tr.sep button[aria-expanded=true] .car{transform:rotate(90deg)}
+tr.sep td{padding:14px 8px 6px;text-align:left;font-size:13px;font-weight:600;color:var(--mute);border-bottom:2px solid var(--line);letter-spacing:.02em}
+tfoot td{font-weight:700;border-bottom:0}
+.ok{color:var(--ecto);font-weight:600}.miss{color:var(--acc);font-weight:600}.mute{color:var(--mute)}
+.okb{border:0;background:none;padding:0 6px 0 0;margin:0;color:var(--vio);font-size:12px;font-weight:700;text-decoration:underline dotted;text-underline-offset:3px;cursor:pointer}
+.okb:hover{text-decoration-style:solid}
+.del{border:0;background:none;padding:2px 6px;color:var(--mute);font-size:18px;line-height:1}
+.del:hover{color:var(--bad)}
+.empty{color:var(--mute);margin:6px 0}
+.note{font-size:13px;color:var(--mute);margin:10px 0 0}
+@media(max-width:600px){table{font-size:14px}th,td{padding:5px 4px}td input[type=text]{width:6em}}
+</style>
+</head>
+<body data-store="rs3-checklist-v1" data-store-req="items">
+<script src="/shared.js"></script>
+<header class="pad"><div class="in">
+  <div><h1>Checklist</h1><p>Junte o que precisa para um grind, uma construção ou uma quest: quanto precisa, quanto já tem e quanto falta.</p></div>
+  <div class="kpis" id="kpis"></div>
+</div></header>
+
+<main class="pad">
+  <section>
+    <h2>Adicionar item</h2>
+    <div class="srch">
+      <input type="search" id="q" placeholder="Buscar item (em inglês ou português)…" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="sug" aria-autocomplete="list" aria-label="Buscar item">
+      <ul class="sug" id="sug" role="listbox" hidden></ul>
+    </div>
+    <p class="hint">Itens do GE vêm com o ícone oficial e o preço. Item que não é do GE pode ser adicionado sem ícone.</p>
+  </section>
+
+  <section>
+    <div class="bar">
+      <h2 style="margin:0">Lista</h2><span class="sp"></span>
+      <label><input type="checkbox" id="sink"> Completos no fim</label>
+      <label>Ordem <select id="sort"><option value="add">Como adicionei</option><option value="miss">Mais faltando</option><option value="cost">Maior custo</option><option value="name">Nome</option></select></label>
+      <button id="clr">Limpar lista</button>
+    </div>
+    <div id="list"></div>
+    <p class="note" id="pnote"></p>
+  </section>
+</main>
+
+<script>
+const KEY='rs3-checklist-v1';
+const DEF={items:[],sink:true,open:false,sort:'add'};
+let S;try{S=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){S=null}
+S=Object.assign({},DEF,S&&typeof S==='object'?S:{});
+if(!Array.isArray(S.items))S.items=[];
+S.items=S.items.filter(it=>it&&typeof it.nome==='string').map(it=>({id:Number.isInteger(it.id)?it.id:null,nome:it.nome.slice(0,80),pt:typeof it.pt==='string'?it.pt:'',need:+it.need||0,have:+it.have||0}));
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=n=>Math.round(n).toLocaleString('pt-BR');
+const gp=n=>n>=1e9?(n/1e9).toLocaleString('pt-BR',{maximumFractionDigits:2})+'b':n>=1e6?(n/1e6).toLocaleString('pt-BR',{maximumFractionDigits:2})+'m':n>=1e4?(n/1e3).toLocaleString('pt-BR',{maximumFractionDigits:1})+'k':fmt(n);
+// aceita 1.500, 1500, 10k, 2,5m
+const num=v=>{const t=String(v).trim().toLowerCase().replace(/\s/g,'');const m=t.match(/^([\d.,]*\d)([kmb])$/);
+  if(m){const x=parseFloat(m[1].replace(/\./g,'').replace(',','.'));return isNaN(x)?0:Math.round(x*{k:1e3,m:1e6,b:1e9}[m[2]])}
+  const n=parseInt(t.replace(/\D/g,''),10);return isNaN(n)?0:n};
+const wl=(page,text)=>window.wikiLink?wikiLink(page,text):esc(text==null?page:text);
+const spr=(id,alt)=>id?`<img class="spr" src="/api/icon/${id}.gif" alt="${esc(alt)}" loading="lazy" width="36" height="32">`:`<span class="spr e" title="Sem ícone">—</span>`;
+const PRICE={};let pDate=null;
+
+// ---- busca
+let hits=[],sel=-1,qTimer=0,qSeq=0;
+const box=$('#q'),sug=$('#sug');
+function openSug(on){sug.hidden=!on;box.setAttribute('aria-expanded',on?'true':'false')}
+function drawSug(q){
+  const rows=hits.map((h,i)=>`<li role="option" id="o${i}" data-i="${i}" aria-selected="${i===sel}">${spr(h.id,h.nome)}<span class="nm">${esc(h.nome)}${h.pt?`<span class="pt">${esc(h.pt)}</span>`:''}</span><span class="pr">${h.preco?gp(h.preco)+' gp':''}</span></li>`);
+  const custom=`<li role="option" id="o${hits.length}" data-i="${hits.length}" class="none" aria-selected="${sel===hits.length}">Adicionar “${esc(q)}” sem ícone (item fora do GE)</li>`;
+  sug.innerHTML=rows.join('')+custom;
+  box.setAttribute('aria-activedescendant',sel>=0?'o'+sel:'');
+  openSug(true);
+  const cur=sug.querySelector('[aria-selected=true]');if(cur)cur.scrollIntoView({block:'nearest'});
+}
+box.addEventListener('input',()=>{
+  clearTimeout(qTimer);const q=box.value.trim();
+  if(q.length<2){hits=[];openSug(false);return}
+  qTimer=setTimeout(()=>{const my=++qSeq;
+    fetch('/api/items?q='+encodeURIComponent(q)).then(r=>r.json()).then(d=>{if(my!==qSeq)return;hits=d.itens||[];sel=hits.length?0:hits.length;drawSug(q)})
+      .catch(()=>{if(my!==qSeq)return;hits=[];sel=0;drawSug(q)});
+  },180);
+});
+box.addEventListener('keydown',e=>{
+  if(sug.hidden)return;const n=hits.length+1;
+  if(e.key==='ArrowDown'){sel=(sel+1)%n;drawSug(box.value.trim());e.preventDefault()}
+  else if(e.key==='ArrowUp'){sel=(sel-1+n)%n;drawSug(box.value.trim());e.preventDefault()}
+  else if(e.key==='Enter'){pick(sel);e.preventDefault()}
+  else if(e.key==='Escape'){openSug(false)}
+});
+sug.addEventListener('mousedown',e=>{const li=e.target.closest('li');if(li){e.preventDefault();pick(+li.dataset.i)}});
+box.addEventListener('blur',()=>setTimeout(()=>openSug(false),120));
+box.addEventListener('focus',()=>{if(box.value.trim().length>=2&&sug.innerHTML)openSug(true)});
+function pick(i){
+  const q=box.value.trim();if(!q)return;
+  const h=hits[i];
+  const it=h?{id:h.id,nome:h.nome,pt:h.pt||'',need:0,have:0}:{id:null,nome:q.slice(0,80),pt:'',need:0,have:0};
+  if(h)PRICE[h.id]=h.preco;
+  let k=S.items.findIndex(x=>h?x.id===h.id:(!x.id&&x.nome.toLowerCase()===it.nome.toLowerCase()));
+  if(k<0){S.items.push(it);k=S.items.length-1;save()}
+  box.value='';hits=[];openSug(false);render();
+  const inp=document.querySelector(`[data-need="${k}"]`);if(inp){inp.focus();inp.select()}
+}
+
+// ---- lista
+const price=it=>it.id&&PRICE[it.id]||0;
+const missOf=it=>Math.max(0,it.need-it.have);
+function render(){
+  $('#sink').checked=S.sink!==false;$('#sort').value=S.sort;
+  const idx=S.items.map((it,k)=>k);
+  const by={miss:k=>-missOf(S.items[k]),cost:k=>-missOf(S.items[k])*price(S.items[k]),name:k=>0};
+  if(S.sort==='name')idx.sort((a,b)=>S.items[a].nome.localeCompare(S.items[b].nome));
+  else if(by[S.sort])idx.sort((a,b)=>by[S.sort](a)-by[S.sort](b)||a-b);
+  const done=it=>it.need>0&&it.have>=it.need;
+  const sink=S.sink!==false;
+  const act=sink?idx.filter(k=>!done(S.items[k])):idx, fin=sink?idx.filter(k=>done(S.items[k])):[];
+  const totCost=S.items.reduce((s,it)=>s+missOf(it)*price(it),0);
+  const nDone=S.items.filter(done).length;
+  if(!S.items.length){$('#list').innerHTML='<p class="empty">Lista vazia. Busque um item acima para começar.</p>'}
+  else{
+    $('#list').innerHTML=`<div class="scroll"><table class="${sink?'sink':''}"><thead><tr><th></th><th class="l">Item</th><th>Preciso</th><th>Tenho</th><th>Falta</th><th>Preço</th><th>Custo da falta</th><th></th></tr></thead><tbody>`+
+      [...act,...(fin.length?['sep']:[]),...(S.open?fin:[])].map(k=>{if(k==='sep')return `<tr class="sep"><td colspan="8"><button type="button" id="tgl" aria-expanded="${!!S.open}"><span class="car">▶</span>${act.length?'':'Tudo completo · '}Completos (${fin.length})${S.open?'':' · mostrar'}</button></td></tr>`;const it=S.items[k],m=missOf(it),p=price(it),d=done(it);
+        return `<tr class="${d?'done':''}"><td class="ic">${spr(it.id,it.nome)}</td>
+          <td class="l nm">${wl(it.nome)}${it.pt&&it.pt!==it.nome?`<span class="pt">${esc(it.pt)}</span>`:''}</td>
+          <td><input type="text" inputmode="numeric" data-need="${k}" value="${it.need?fmt(it.need):''}" placeholder="0" aria-label="Preciso de ${esc(it.nome)}"></td>
+          <td>${it.need>it.have?`<button type="button" class="okb" data-fill="${k}" title="Preencher o Tenho com ${fmt(it.need)}" aria-label="Tenho ${esc(it.nome)}: preencher com ${fmt(it.need)}">ok</button>`:''}<input type="text" inputmode="numeric" data-have="${k}" value="${it.have?fmt(it.have):''}" placeholder="0" aria-label="Tenho de ${esc(it.nome)}"></td>
+          <td class="${d?'ok':m?'miss':'mute'}">${d?'ok':it.need?fmt(m):'—'}</td>
+          <td class="mute">${p?gp(p):'—'}</td>
+          <td>${m&&p?gp(m*p):'—'}</td>
+          <td><button type="button" class="del" data-del="${k}" title="Remover" aria-label="Remover ${esc(it.nome)}">×</button></td></tr>`}).join('')+
+      `</tbody><tfoot><tr><td></td><td class="l">${S.items.length} ${S.items.length>1?'itens':'item'}</td><td></td><td></td><td></td><td></td><td>${totCost?gp(totCost):'—'}</td><td></td></tr></tfoot></table></div>`;
+  }
+  $('#pnote').textContent=pDate?`Preços do GE de ${pDate.split(' ')[0].split('-').reverse().join('/')} ${pDate.split(' ')[1]||''}. O custo considera só o que falta.`:'';
+  $('#kpis').innerHTML=[[S.items.length,'itens'],[`${nDone}/${S.items.length}`,'completos',S.items.length&&nDone===S.items.length?'ok':''],[totCost?gp(totCost):'0','gp para o que falta',totCost?'bad':'']]
+    .map(([b,s,c])=>`<div class="kpi ${c||''}"><b>${b}</b><span>${s}</span></div>`).join('');
+}
+
+document.addEventListener('change',e=>{
+  const t=e.target;
+  if(t.dataset.need!=null||t.dataset.have!=null){const k=+(t.dataset.need??t.dataset.have);const it=S.items[k];if(!it)return;
+    it[t.dataset.need!=null?'need':'have']=num(t.value);save();render()}
+  else if(t.id==='sink'){S.sink=t.checked;save();render()}
+  else if(t.id==='sort'){S.sort=t.value;save();render()}
+});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.target.dataset.need!=null||e.target.dataset.have!=null))e.target.blur()});
+document.addEventListener('click',e=>{
+  const t=e.target.closest('button');if(!t)return;
+  if(t.id==='tgl'){S.open=!S.open;save();render()}
+  else if(t.dataset.fill!=null){const it=S.items[+t.dataset.fill];if(it){it.have=it.need;save();render()}}
+  else if(t.dataset.del!=null){S.items.splice(+t.dataset.del,1);save();render()}
+  else if(t.id==='clr'){
+    if(t.dataset.armed){S.items=[];delete t.dataset.armed;t.textContent='Limpar lista';save();render()}
+    else{t.dataset.armed=1;t.textContent='Clique de novo para limpar';setTimeout(()=>{if(t.dataset.armed){delete t.dataset.armed;t.textContent='Limpar lista'}},4000)}
+  }
+});
+
+render();
+const ids=[...new Set(S.items.map(it=>it.id).filter(Boolean))];
+fetch('/api/items?ids='+ids.join(',')).then(r=>r.json()).then(d=>{for(const it of d.itens||[])PRICE[it.id]=it.preco;pDate=d.updated;render()}).catch(()=>{});
+</script>
+</body>
+</html>

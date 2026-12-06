@@ -29,13 +29,19 @@ Planejador de workers do Anachronia base camp. Você informa os tiers do Town Ha
 
 Custos e requisitos vêm da wiki do RS3 (página do Anachronia base camp e o módulo da calculadora de workers). Os ícones dos recursos são os da wiki, em `app/modules/basecamp/img/`.
 
+Depois de colocar os workers no jogo, o botão **Travar** guarda a hora e a distribuição: a previsão de término deixa de andar e embaixo de cada recurso do estoque aparece o estimado de agora. Ao destravar, dá para manter o estoque digitado ou usar o estimado.
+
+### Checklist
+
+Lista de itens para juntar. A busca procura nos itens do GE pelo nome em inglês ou em português e mostra o ícone oficial do jogo e o preço. Itens fora do GE entram sem ícone. Para cada item: quanto precisa, quanto tem (o "ok" preenche com o que precisa), quanto falta e o custo do que falta no preço do GE. Os campos aceitam `10k`, `2,5m` e `1b`.
+
 ## Como funciona
 
-- `app/server.py`: servidor em Python puro (sem dependências). Entrega as páginas, consulta os hiscores (até `HISCORE_LIMIT` consultas por minuto por IP, padrão 10, com cache de 1 minuto por nick) e guarda os preços de todos os itens do GE em `data/prices.json`. Os preços só são atualizados pelo botão "Atualizar preços" (no máximo uma vez a cada `PRICE_COOLDOWN` segundos, padrão 180), ou uma vez ao subir o servidor se ainda não houver cache.
+- `app/server.py`: servidor em Python puro (sem dependências). Entrega as páginas, consulta os hiscores (até `HISCORE_LIMIT` consultas por minuto por IP, padrão 10, com cache de 1 minuto por nick) e guarda os preços de todos os itens do GE (com id e nome em português) em `data/prices.json`. Os ícones oficiais dos itens são baixados na primeira vez que alguém pede e ficam em `data/icons/`. Os preços só são atualizados pelo botão "Atualizar preços" (no máximo uma vez a cada `PRICE_COOLDOWN` segundos, padrão 180), ou uma vez ao subir o servidor se ainda não houver cache.
 - `app/static/`: página inicial (`index.html`) e o que é comum a todos os módulos: `shared.css` (cores e barra de navegação) e `shared.js` (monta a barra a partir da lista de módulos, cuida de Exportar/Importar e oferece `wikiLink(página, texto)` e `wikiUrl(página)` para nomes de itens virarem links para a wiki do RS3).
 - `app/modules/<módulo>/`: um módulo por pasta, servido em `/<módulo>/`. Tem um `index.html` e um `module.json` com `nome`, `descricao`, `ordem` e, se precisar, `apelidos_ge` (nome usado na página → nome no GE, para ter preço com outro nome).
 
-Rotas: `GET /` (página inicial), `GET /health`, `GET /api/modules` (lista de módulos), `GET /api/hiscore?player=<nick>` (skills do jogador nos hiscores oficiais do RS3), `GET /api/prices` (preços em cache e segundos até poder atualizar de novo, também em `/<módulo>/api/prices`), `POST /api/prices/refresh` (atualiza os preços se o intervalo mínimo já passou).
+Rotas: `GET /` (página inicial), `GET /health`, `GET /api/modules` (lista de módulos), `GET /api/hiscore?player=<nick>` (skills do jogador nos hiscores oficiais do RS3), `GET /api/prices` (preços em cache e segundos até poder atualizar de novo, também em `/<módulo>/api/prices`), `POST /api/prices/refresh` (atualiza os preços se o intervalo mínimo já passou), `GET /api/items?q=<texto>` (busca itens do GE em inglês ou português) e `GET /api/items?ids=<id,id>` (preço atual dos itens), `GET /api/icon/<id>.gif` (ícone oficial do item).
 
 ## Novo módulo
 
