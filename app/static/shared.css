@@ -13,3 +13,6 @@
 .topnav .store button{font:500 13px/1 Inter,system-ui,sans-serif;color:#c9bde6;background:transparent;border:1px solid #3a2a5c;border-radius:6px;padding:6px 10px;cursor:pointer}
 .topnav .store button:hover{color:#fff;border-color:#a98bff}
 .topnav .store button:focus-visible{outline:2px solid #a98bff;outline-offset:2px}
+a.wl{color:inherit;text-decoration:underline dotted color-mix(in srgb,currentColor 45%,transparent);text-underline-offset:3px}
+a.wl:hover{color:var(--vio);text-decoration-style:solid}
+a.wl:focus-visible{outline:2px solid var(--vio);outline-offset:1px;border-radius:2px}

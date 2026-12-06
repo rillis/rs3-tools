@@ -5,8 +5,6 @@ services:
     container_name: rs3-tools
     restart: unless-stopped
     init: true
-    environment:
-      - PRICE_REFRESH_HOURS=6
     volumes:
       - ./data:/data
     ports:

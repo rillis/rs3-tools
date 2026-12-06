@@ -6,6 +6,7 @@
 <title>Rituais · RS3 Utilitários</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="icon" href="/favicon.ico" sizes="any">
 <link rel="stylesheet" href="/shared.css">
 <style>
 /* VOICE everyday tool for a game skill, dense like a good wiki calculator
@@ -75,6 +76,8 @@ th{font-size:13px;color:var(--mute);font-weight:600}
 th:first-child,td:first-child{text-align:left;white-space:normal}
 td.l{text-align:left}
 #bal input.have,#cur input.have{width:4em;padding:4px 6px;font-size:14px;text-align:right;background:var(--bg);border:1px solid var(--line);border-radius:6px}
+.okb{border:0;background:none;padding:0 6px 0 0;margin:0;color:var(--vio);font-size:12px;font-weight:700;text-decoration:underline dotted;text-underline-offset:3px;cursor:pointer}
+.okb:hover{text-decoration-style:solid}
 .tg{border:0;background:none;padding:0 4px 0 0;color:var(--vio);font-weight:700;font-size:14px}
 .mk{font-size:13px;color:var(--vio);margin-left:6px;white-space:nowrap}
 tr.sub td:first-child{padding-left:28px}
@@ -181,8 +184,10 @@ input[type=text]#rsn{background:var(--bg);border:1px solid var(--line);border-ra
 </div>
 
 <section style="margin-top:16px">
-  <details><summary>Preços (GE de <span id="pdate">2026-12-04</span>, editáveis)</summary><div class="prices" id="prices"></div>
-  <p class="note">Itens sem preço no GE (souls, barras, bucket of slime) ficam em 0. Basic ghostly ink, weak necroplasm e basic candle custam 3 gp na Soul Supplies.</p></details>
+  <details><summary>Preços (GE de <span id="pdate">—</span>, editáveis)</summary>
+  <div class="btns" style="align-items:center;margin-top:12px"><button type="button" id="prefresh">Atualizar preços</button><span class="note" id="pmsg" style="margin:0"></span></div>
+  <div class="prices" id="prices"></div>
+  <p class="note">Itens sem preço no GE (souls, unensouled bars, bucket of slime) ficam em 0. O botão busca os preços de todos os itens do GE e pode ser usado de novo depois de 3 minutos. Basic ghostly ink, weak necroplasm e basic candle custam 3 gp na Soul Supplies.</p></details>
 </section>
 <p class="note">Dados: wiki do RS3 (Rituals, Glyphs, Module:Necromancy/rituals/data). Duração dos rituais de quest é estimada pela de rituais com a mesma XP. XP de disturbances segue o modelo da calculadora da wiki.</p>
 </main>
@@ -423,7 +428,10 @@ function compute(){
  return {rows,ok,inp,prod,items,cin,cout,gl,candles,tot};
 }
 
-function altDesc(c){const m={};c.mul.forEach(x=>m[x]=(m[x]||0)+1);const s=Object.entries(m).sort((a,b)=>G[b[0]].tier-G[a[0]].tier).map(([k,v])=>v+'× '+k).join(', ');return s||'nenhum'}
+const wl=(page,text)=>window.wikiLink?wikiLink(page,text):esc(text==null?page:text);
+const RIT_PAGE=new Set(['Lesser necroplasm','Greater necroplasm','Powerful necroplasm','Soulfarer']); // nome igual ao de um item
+const rl=r=>wl(RIT_PAGE.has(r.n)?r.n+' (ritual)':r.n,r.n);
+function altDesc(c){const m={};c.mul.forEach(x=>m[x]=(m[x]||0)+1);const s=Object.entries(m).sort((a,b)=>G[b[0]].tier-G[a[0]].tier).map(([k,v])=>v+'× '+wl(k)).join(', ');return s||'nenhum'}
 
 function renderRows(){
  const opts=Object.keys(KIND).map(k=>'<optgroup label="'+KIND[k]+'">'+Object.entries(RI).filter(([,r])=>r.k===k).map(([id,r])=>'<option value="'+id+'">'+esc(r.n)+' · nv '+r.lvl+'</option>').join('')+'</optgroup>').join('');
@@ -457,14 +465,14 @@ function renderRes(m){
  $('#bal').innerHTML='<tr><th>Item</th><th>Precisa</th><th>Tenho</th><th>Falta</th>'+(S.iron?'':'<th>Custo</th>')+'</tr>'+order.map(([it,d])=>{
   const n=Math.ceil(need[it]||0),f=short(it),can=!!SUB[it],ex=can&&S.expand[it];
   const tg=can?'<button class="tg" data-exp="'+esc(it)+'" aria-expanded="'+(ex?'true':'false')+'" title="'+(ex?'Comprar pronto':'Fabricar')+'">'+(ex?'▾':'▸')+'</button>':'';
-  const via=(from[it]||[]).map(([p,q])=>fmt(q)+' para '+p).join(' · ');
+  const via=(from[it]||[]).map(([p,q])=>fmt(q)+' para '+wl(p)).join(' · ');
   const direct=Math.ceil(m.inp[it]||0);
-  const viaTxt=via?'<span class="via">'+(direct?fmt(direct)+' direto · ':'')+esc(via)+'</span>':'';
+  const viaTxt=via?'<span class="via">'+(direct?fmt(direct)+' direto · ':'')+via+'</span>':'';
   const fx=f>0?(ex?'<span class="p">fabricar '+fmt(f)+'</span>':fmt(f)):'ok';
-  return '<tr class="'+(d?'sub':'')+'"><td>'+(d?'↳ ':'')+tg+esc(it)+(ex?'<span class="mk">fabricando</span>':'')+viaTxt+'</td><td>'+fmt(n)+'</td><td><input type="text" inputmode="numeric" class="have" data-have="'+esc(it)+'" aria-label="Tenho '+esc(it)+'" value="'+esc(S.have[it]||'')+'" placeholder="0"></td><td class="'+(f>0&&!ex?'n':f>0?'':'p')+'">'+fx+'</td>'+(S.iron?'':'<td>'+(f>0&&!ex&&P(it)?gp(f*P(it)):'–')+'</td>')+'</tr>'}).join('')+
+  return '<tr class="'+(d?'sub':'')+'"><td>'+(d?'↳ ':'')+tg+wl(it)+(ex?'<span class="mk">fabricando</span>':'')+viaTxt+'</td><td>'+((+S.have[it]||0)<n?'<button type="button" class="okb" data-fill="'+esc(it)+'" data-n="'+n+'" title="Preencher o Tenho com '+fmt(n)+'" aria-label="Tenho '+esc(it)+': preencher com '+fmt(n)+'">ok</button>':'')+fmt(n)+'</td><td><input type="text" inputmode="numeric" class="have" data-have="'+esc(it)+'" aria-label="Tenho '+esc(it)+'" value="'+esc(S.have[it]||'')+'" placeholder="0"></td><td class="'+(f>0&&!ex?'n':f>0?'':'p')+'">'+fx+'</td>'+(S.iron?'':'<td>'+(f>0&&!ex&&P(it)?gp(f*P(it)):'–')+'</td>')+'</tr>'}).join('')+
   (S.iron?'':'<tr><th colspan="4">Comprar o que falta</th><th>'+gp(costF)+' gp</th></tr>');
  const outs=m.items.filter(it=>m.prod[it]);
- $('#outs').innerHTML='<tr><th>Item</th><th>Produz</th>'+(S.iron?'':'<th>Valor</th>')+'</tr>'+outs.map(it=>'<tr><td>'+esc(it)+'</td><td>'+fmt(m.prod[it])+'</td>'+(S.iron?'':'<td>'+(P(it)?gp(m.prod[it]*P(it)):'–')+'</td>')+'</tr>').join('')+(S.iron?'':'<tr><th>Total</th><th></th><th>'+gp(m.cout)+' gp</th></tr>');
+ $('#outs').innerHTML='<tr><th>Item</th><th>Produz</th>'+(S.iron?'':'<th>Valor</th>')+'</tr>'+outs.map(it=>'<tr><td>'+wl(it)+'</td><td>'+fmt(m.prod[it])+'</td>'+(S.iron?'':'<td>'+(P(it)?gp(m.prod[it]*P(it)):'–')+'</td>')+'</tr>').join('')+(S.iron?'':'<tr><th>Total</th><th></th><th>'+gp(m.cout)+' gp</th></tr>');
 }
 function renderPrices(m){
  const base=['Weak necroplasm','Lesser necroplasm','Greater necroplasm','Powerful necroplasm',INK_B,INK_R,INK_G,INK_P,ECTO,'Vial of water','Ashes',S.candle];
@@ -480,24 +488,24 @@ function render(){
  m.rows.forEach((x,i)=>{const el=$('#rs'+i);if(!el)return;
   if(x.err.length){el.innerHTML=x.err.map(e=>'<div class="err">'+esc(e)+'</div>').join('');return}
   const b=x.best, out=x.rec[2];
-  el.innerHTML='<b>'+fmt(x.N)+'</b> rituais · <span class="o">'+fmt(b.main)+' '+esc(out||'(sem item)')+'</span>/ritual'+(x.r.fixed?'':' ('+fmt(b.pct)+'%)')+' · total <b>'+fmt(b.main*x.N)+'</b>'+
-  '<br>Multiply: '+altDesc(b)+(b.cape?' + cape '+b.cape:'')+' · '+dur(x.sec)+'/ritual'+(S.iron?'':' · '+gp(b.per)+' gp/ritual'+(b.main>0&&out?' · '+gp(b.unit)+' gp por '+esc(out==='Soul'?'soul':'unidade'):''))+
+  el.innerHTML='<b>'+fmt(x.N)+'</b> rituais · <span class="o">'+fmt(b.main)+' '+(out?wl(out):'(sem item)')+'</span>/ritual'+(x.r.fixed?'':' ('+fmt(b.pct)+'%)')+' · total <b>'+fmt(b.main*x.N)+'</b>'+
+  '<br>Multiply: '+altDesc(b)+(b.cape?' + cape '+wl(b.cape):'')+' · '+dur(x.sec)+'/ritual'+(S.iron?'':' · '+gp(b.per)+' gp/ritual'+(b.main>0&&out?' · '+gp(b.unit)+' gp por '+esc(out==='Soul'?'soul':'unidade'):''))+
   x.warn.map(w=>'<div class="warn">'+esc(w)+'</div>').join('');
  });
  // KPIs
  const t=m.tot, net=m.cout-m.cin;
  renderRes(m);
- $('#balnote').textContent=(S.rmask?'Focus com 5% de chance de não ser gasto (valor esperado). ':'')+(S.grim>=2?'Grimoire soma +'+5*(S.grim-1)+'% só em rituais de necroplasm (não no ectoplasm). ':'')+'Light sources: '+fmt(m.candles)+'× '+S.candle+'.';
+ $('#balnote').innerHTML=(S.rmask?'Focus com 5% de chance de não ser gasto (valor esperado). ':'')+(S.grim>=2?'Grimoire soma +'+5*(S.grim-1)+'% só em rituais de necroplasm (não no ectoplasm). ':'')+'Light sources: '+fmt(m.candles)+'× '+wl(S.candle)+'.';
  // glyph table
  const gn=Object.keys(m.gl).sort((a,b)=>(G[a].t>G[b].t?1:-1)||G[a].c.localeCompare(G[b].c)||G[a].tier-G[b].tier);
  $('#gly').innerHTML='<tr><th>Glyph</th><th>Durab.</th><th>No site</th><th>Usos</th><th>Desenhos</th><th>Sobra</th>'+(S.iron?'':'<th>Custo</th>')+'</tr>'+gn.map(n=>{const o=m.gl[n];
-  const subs=Object.entries(G[n].r).map(([it,q])=>'<tr class="sub"><td>↳ '+esc(it)+'</td><td colspan="3" class="l note" style="margin:0">'+q+' por desenho</td><td><b>'+fmt(q*o.draws)+'</b></td><td></td>'+(S.iron?'':'<td>'+gp(q*o.draws*inkP(it))+'</td>')+'</tr>').join('');
-  return '<tr><td><i class="sw" style="background:'+COL[G[n].c]+'"></i><b>'+esc(n)+'</b></td><td>'+gDur(n)+'</td><td>'+o.max+'</td><td>'+fmt(o.uses)+'</td><td>'+fmt(o.draws)+'</td><td>'+fmt(o.left)+'</td>'+(S.iron?'':'<td>'+gp(o.draws*recCost(n))+'</td>')+'</tr>'+subs}).join('');
+  const subs=Object.entries(G[n].r).map(([it,q])=>'<tr class="sub"><td>↳ '+wl(it)+'</td><td colspan="3" class="l note" style="margin:0">'+q+' por desenho</td><td><b>'+fmt(q*o.draws)+'</b></td><td></td>'+(S.iron?'':'<td>'+gp(q*o.draws*inkP(it))+'</td>')+'</tr>').join('');
+  return '<tr><td><i class="sw" style="background:'+COL[G[n].c]+'"></i><b>'+wl(n)+'</b></td><td>'+gDur(n)+'</td><td>'+o.max+'</td><td>'+fmt(o.uses)+'</td><td>'+fmt(o.draws)+'</td><td>'+fmt(o.left)+'</td>'+(S.iron?'':'<td>'+gp(o.draws*recCost(n))+'</td>')+'</tr>'+subs}).join('');
  $('#glynote').textContent='Desenhos inclui o primeiro desenho e cada reparo (reparar custa o mesmo que desenhar). Sobra é a durabilidade que fica no site no fim. '+(S.pool?'Glyphs do mesmo tipo carregam a durabilidade de um ritual da lista para o próximo (sem limpar o site).':'Cada ritual da lista começa com glyphs novos.')+(S.cape!=='none'&&S.lvl>=99?' O glyph da cape não gasta nada.':'');
  // frontier
  $('#front').innerHTML=m.rows.map(x=>{if(x.err.length||x.r.fixed)return '';const out=x.rec[2]==='Soul'?'souls':x.rec[2];
-  return '<h3>'+esc(x.r.n)+' <span class="note">('+esc(x.rec[0])+')</span></h3><div class="scroll"><table class="num"><tr><th>Multiply no site</th><th>Cape</th><th>Saída</th><th>%</th><th>Multiply gp/rit.</th><th>gp/unid.</th></tr>'+
-  x.front.slice(0,8).map(c=>'<tr class="'+(c===x.best||(c.main===x.best.main&&c.mulCost===x.best.mulCost)?'best':'')+'"><td>'+altDesc(c)+'</td><td>'+(c.cape?c.cape:'–')+'</td><td>'+fmt(c.main)+'</td><td>'+fmt(c.pct)+'</td><td>'+gp(c.mulCost)+'</td><td>'+(c.main?gp(c.unit):'–')+'</td></tr>').join('')+'</table></div><p class="note">Cada linha é a forma mais barata de chegar naquela saída de '+esc(out)+'; linhas que gastam mais para render o mesmo ficaram de fora. '+(x.free>0?x.free+' glyph spot(s) livre(s) para alteração.':'Sem glyph spot livre para alteração.')+'</p>'}).join('')||'<p class="note">Nenhum ritual válido na lista.</p>';
+  return '<h3>'+rl(x.r)+' <span class="note">('+wl(x.rec[0])+')</span></h3><div class="scroll"><table class="num"><tr><th>Multiply no site</th><th>Cape</th><th>Saída</th><th>%</th><th>Multiply gp/rit.</th><th>gp/unid.</th></tr>'+
+  x.front.slice(0,8).map(c=>'<tr class="'+(c===x.best||(c.main===x.best.main&&c.mulCost===x.best.mulCost)?'best':'')+'"><td>'+altDesc(c)+'</td><td>'+(c.cape?wl(c.cape):'–')+'</td><td>'+fmt(c.main)+'</td><td>'+fmt(c.pct)+'</td><td>'+gp(c.mulCost)+'</td><td>'+(c.main?gp(c.unit):'–')+'</td></tr>').join('')+'</table></div><p class="note">Cada linha é a forma mais barata de chegar naquela saída de '+esc(out)+'; linhas que gastam mais para render o mesmo ficaram de fora. '+(x.free>0?x.free+' glyph spot(s) livre(s) para alteração.':'Sem glyph spot livre para alteração.')+'</p>'}).join('')||'<p class="note">Nenhum ritual válido na lista.</p>';
  last=m;drawSite();save();
 }
 
@@ -539,13 +547,13 @@ function drawSite(){
  const capeG=x&&!x.err.length?x.best.cape||(S.cape!=='auto'&&S.cape!=='none'&&S.lvl>=99&&G[S.cape].lvl<=S.lvl?S.cape:null):null;
  if(capeG){const bx=cx-4.5*cell+4,by=cy-4.5*cell+4;s+='<rect x="'+bx+'" y="'+by+'" width="'+sq+'" height="'+sq+'" rx="7" fill="'+COL[G[capeG].c]+'"/><text x="'+(bx+sq/2)+'" y="'+(by+sq/2+5)+'" text-anchor="middle" font-size="14" font-weight="700" fill="#1a1424" style="stroke:none">'+short(capeG)+'</text><text x="'+(bx+sq+6)+'" y="'+(by+sq/2+5)+'" font-size="13" fill="var(--ink)">na cape</text>'}
  fig.innerHTML='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Ritual site com os glyphs do ritual selecionado">'+s+'</svg>';
- $('#sitet').textContent=x?x.r.n:'Site atual';
+ $('#sitet').innerHTML=x?rl(x.r):'Site atual';
  $('#curnote').textContent='Site atual no jogo: embaixo de cada glyph spot fica o que está desenhado e a durabilidade. Clique num spot para mudar.'+(S.pool?'':' Só entra na conta com “Durabilidade passa entre rituais” ligado.');
  const cls=[...new Set(list.filter(Boolean).map(n=>G[n].c))];
  $('#leg').innerHTML=cls.map(c=>'<span><i style="background:'+COL[c]+'"></i>'+CNAME[c]+'</span>').join('')+'<span><i style="background:#ffb347"></i>Light source ('+nL+')</span>'+(spots<11?'<span>dust = glyph spot travado pelo nível</span>':'')+(plan&&S.pool?'<span><i style="background:var(--acc);border-radius:50%"></i>desenhar ao começar este ritual</span><span>apagado = fica no site, não é usado aqui</span>':'');
- const cnt=a=>{const m={};a.forEach(g=>m[g]=(m[g]||0)+1);return Object.entries(m).map(([g,k])=>k+'× '+g).join(', ')};
- if(plan&&S.pool){const nw=[...plan.newly].map(i=>plan.site[i]);$('#leg').innerHTML+='<span style="flex-basis:100%">'+(nw.length?'Ao começar: desenhar '+esc(cnt(nw))+(plan.gone.length?', por cima de '+esc(cnt(plan.gone)):''):'Ao começar: nada a desenhar, o site já está pronto')+'.</span>'}
- if(x&&!x.err.length){const b=x.best;$('#picks').innerHTML=[[fmt(b.main*x.N),'de '+(x.rec[2]==='Soul'?'souls':x.rec[2]||'saída')],[fmt(x.rec[1]*x.N*x.mask,1),esc(x.rec[0])],[dur(x.sec),'por ritual ('+x.ticks+' ticks)'],[fmt(b.a)+'%','soul attraction'],...(S.iron?[]:[[gp(b.per),'gp por ritual']]),[fmt(x.xp+x.dXp,1),'XP por ritual']].map(k=>'<div><b>'+k[0]+'</b><span>'+k[1]+'</span></div>').join('')}
+ const cnt=a=>{const m={};a.forEach(g=>m[g]=(m[g]||0)+1);return Object.entries(m).map(([g,k])=>k+'× '+wl(g)).join(', ')};
+ if(plan&&S.pool){const nw=[...plan.newly].map(i=>plan.site[i]);$('#leg').innerHTML+='<span style="flex-basis:100%">'+(nw.length?'Ao começar: desenhar '+cnt(nw)+(plan.gone.length?', por cima de '+cnt(plan.gone):''):'Ao começar: nada a desenhar, o site já está pronto')+'.</span>'}
+ if(x&&!x.err.length){const b=x.best;$('#picks').innerHTML=[[fmt(b.main*x.N),'de '+(x.rec[2]==='Soul'?wl('Soul','souls'):x.rec[2]?wl(x.rec[2]):'saída')],[fmt(x.rec[1]*x.N*x.mask,1),wl(x.rec[0])],[dur(x.sec),'por ritual ('+x.ticks+' ticks)'],[fmt(b.a)+'%','soul attraction'],...(S.iron?[]:[[gp(b.per),'gp por ritual']]),[fmt(x.xp+x.dXp,1),'XP por ritual']].map(k=>'<div><b>'+k[0]+'</b><span>'+k[1]+'</span></div>').join('')}
  else $('#picks').innerHTML=x?x.err.map(e=>'<div class="err">'+esc(e)+'</div>').join(''):'';
 }
 const ro=new ResizeObserver(drawSite);ro.observe(fig);
@@ -603,7 +611,8 @@ $('#clrhave').addEventListener('click',e=>{const b=e.currentTarget;
 $('#useProd').addEventListener('change',e=>{S.useProd=e.target.checked;render()});
 $('#bal').addEventListener('input',e=>{const it=e.target.dataset.have;if(it===undefined)return;const v=e.target.value.replace(/\D/g,'');S.have[it]=v;save();const pos=v.length;
  renderRes(last);const el=[...document.querySelectorAll('#bal input.have')].find(x=>x.dataset.have===it);if(el){el.focus();try{el.setSelectionRange(pos,pos)}catch(_){}}});
-$('#bal').addEventListener('click',e=>{const b=e.target.closest('[data-exp]');if(!b)return;const it=b.dataset.exp;S.expand[it]=!S.expand[it];render();renderPrices(last)});
+$('#bal').addEventListener('click',e=>{const f=e.target.closest('[data-fill]');if(f){S.have[f.dataset.fill]=f.dataset.n;save();renderRes(last);return}
+ const b=e.target.closest('[data-exp]');if(!b)return;const it=b.dataset.exp;S.expand[it]=!S.expand[it];render();renderPrices(last)});
 $('#prices').addEventListener('input',e=>{const it=e.target.dataset.price;if(!it)return;S.prices[it]=e.target.value;render()});
 if(!Array.isArray(S.cur))S.cur=[];
 let curI=-1;const dlg=$('#curdlg');
@@ -623,7 +632,20 @@ fig.addEventListener('keydown',e=>{const t=e.target.closest('[data-spot]');if(t&
 $('#curend').addEventListener('click',()=>{if(!siteEnd)return;S.cur=siteEnd.map(x=>x&&{g:x.g,d:String(x.d)});render()});
 $('#curclr').addEventListener('click',()=>{S.cur=[];render()});
 renderRows();render();renderPrices(last);
-fetch('api/prices').then(r=>r.ok?r.json():null).then(d=>{if(!d||!d.prices)return;Object.assign(PRICE0,d.prices);if(d.updated)$('#pdate').textContent=d.updated;render();renderPrices(last)}).catch(()=>{});
+let pT=null;
+function pCool(sec){const b=$('#prefresh');clearInterval(pT);let n=Math.ceil(sec);
+ const tick=()=>{if(n<=0){clearInterval(pT);b.disabled=false;b.textContent='Atualizar preços';return}
+  b.disabled=true;b.textContent='Atualizar de novo em '+(n>=60?Math.floor(n/60)+'min '+String(n%60).padStart(2,'0')+'s':n+'s');n--};
+ tick();pT=setInterval(tick,1000)}
+function applyPrices(d){if(!d||!d.prices)return;Object.assign(PRICE0,d.prices);if(d.updated)$('#pdate').textContent=d.updated;render();renderPrices(last);if(d.retry_in>0)pCool(d.retry_in)}
+$('#prefresh').addEventListener('click',async()=>{const b=$('#prefresh');b.disabled=true;b.textContent='Atualizando…';$('#pmsg').textContent='';
+ try{const r=await fetch('/api/prices/refresh',{method:'POST'});const d=await r.json().catch(()=>({}));
+  if(r.ok){applyPrices(d);$('#pmsg').textContent='Preços atualizados.';return}
+  if(r.status===429){$('#pmsg').textContent=d.status==='atualizando'?'Já tem uma atualização em andamento.':'Os preços foram atualizados há pouco.';pCool(d.retry_in||30);return}
+  $('#pmsg').textContent='Não deu para buscar os preços agora. Tente mais tarde.'}
+ catch(e){$('#pmsg').textContent='Não deu para buscar os preços agora. Tente mais tarde.'}
+ b.disabled=false;b.textContent='Atualizar preços'});
+fetch('api/prices').then(r=>r.ok?r.json():null).then(applyPrices).catch(()=>{});
 }
 </script>
 

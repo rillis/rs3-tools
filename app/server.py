@@ -18,14 +18,15 @@ STATIC = os.path.join(BASE, "static")
 MODULES_DIR = os.path.join(BASE, "modules")
 DATA = os.environ.get("DATA_DIR", "/data")
 PRICES = os.path.join(DATA, "prices.json")
-PRICE_URL = "https://api.weirdgloop.org/exchange/history/rs/latest"
+PRICE_URL = "https://chisel.weirdgloop.org/gazproj/gazbot/rs_dump.json"  # todos os itens do GE
 HISCORE_URL = "https://secure.runescape.com/m=hiscore/index_lite.ws"
 SKILLS = ["Overall", "Attack", "Defence", "Strength", "Constitution", "Ranged", "Prayer", "Magic", "Cooking",
           "Woodcutting", "Fletching", "Fishing", "Firemaking", "Crafting", "Smithing", "Mining", "Herblore",
           "Agility", "Thieving", "Slayer", "Farming", "Runecrafting", "Hunter", "Construction", "Summoning",
           "Dungeoneering", "Divination", "Invention", "Archaeology", "Necromancy"]
 PLAYER = re.compile(r"^[A-Za-z0-9 _-]{1,12}$")
-REFRESH = int(os.environ.get("PRICE_REFRESH_HOURS", "6")) * 3600
+PRICE_COOLDOWN = int(os.environ.get("PRICE_COOLDOWN", "180"))  # segundos entre atualizações
+PRICE_MAX = 16 * 1024 * 1024
 HISCORE_LIMIT = int(os.environ.get("HISCORE_LIMIT", "10"))  # consultas por IP por minuto
 HISCORE_CACHE = 60  # segundos
 SEC_HEADERS = {
@@ -82,24 +83,54 @@ def load_modules():
 
 
 MODULES = load_modules()
-ITEMS = sorted({i for m in MODULES.values() for i in m.get("itens_ge", [])})
 ALIASES = {k: v for m in MODULES.values() for k, v in m.get("apelidos_ge", {}).items()}
 
 
 def fetch_prices():
+    """Preço de todos os itens do GE (nome -> gp), mais os apelidos dos módulos."""
+    req = urllib.request.Request(PRICE_URL, headers={"User-Agent": "rs3-utils/1.0"})
+    with urllib.request.urlopen(req, timeout=60) as resp:
+        data = json.loads(resp.read(PRICE_MAX + 1)[:PRICE_MAX])
     prices = {}
-    for i in range(0, len(ITEMS), 25):
-        names = "|".join(ITEMS[i:i + 25])
-        url = PRICE_URL + "?" + urllib.parse.urlencode({"name": names})
-        req = urllib.request.Request(url, headers={"User-Agent": "rs3-utils/1.0"})
-        with urllib.request.urlopen(req, timeout=20) as resp:
-            data = json.load(resp)
-        for name, info in data.items():
-            if isinstance(info, dict) and isinstance(info.get("price"), (int, float)):
-                prices[name] = info["price"]
+    for info in data.values():
+        if isinstance(info, dict) and isinstance(info.get("name"), str) and isinstance(info.get("price"), (int, float)):
+            prices[info["name"]] = info["price"]
     for alias, name in ALIASES.items():
         prices[alias] = prices.get(name, 0)
     return prices
+
+
+refresh_lock = threading.Lock()
+
+
+def refresh_prices():
+    """Atualiza na hora, respeitando o intervalo mínimo. Devolve (código HTTP, corpo)."""
+    if not refresh_lock.acquire(blocking=False):
+        return 429, {"status": "atualizando", "retry_in": 5}
+    try:
+        wait = int(PRICE_COOLDOWN - (time.time() - read_json(PRICES, {}).get("ts", 0)))
+        if wait > 0:
+            return 429, {"status": "aguarde", "retry_in": wait}
+        try:
+            prices = fetch_prices()
+        except Exception as exc:
+            log(f"falha ao buscar preços: {exc}")
+            return 502, {"status": "erro"}
+        if not prices:
+            return 502, {"status": "erro"}
+        with lock:
+            write_json(PRICES, {"ts": time.time(), "updated": datetime.now(TZ).strftime("%Y-%m-%d %H:%M"), "prices": prices})
+        log(f"preços atualizados ({len(prices)} itens)")
+        return 200, prices_body()
+    finally:
+        refresh_lock.release()
+
+
+def prices_body():
+    with lock:
+        cached = read_json(PRICES, {})
+    wait = max(0, int(PRICE_COOLDOWN - (time.time() - cached.get("ts", 0))))
+    return {"updated": cached.get("updated"), "retry_in": wait, "prices": cached.get("prices", {})}
 
 
 def fetch_hiscore(player):
@@ -152,28 +183,6 @@ def hiscore_cached(player):
     return skills
 
 
-def price_loop():
-    while True:
-        cached = read_json(PRICES, {})
-        age = time.time() - cached.get("ts", 0)
-        missing = set(ITEMS) - set(cached.get("items", []))
-        if ITEMS and (age >= REFRESH or missing):
-            try:
-                prices = fetch_prices()
-                if prices:
-                    with lock:
-                        write_json(PRICES, {"ts": time.time(), "updated": datetime.now(TZ).strftime("%Y-%m-%d"),
-                                            "items": ITEMS, "prices": prices})
-                    log(f"preços atualizados ({len(prices)} itens)")
-                wait = REFRESH
-            except Exception as exc:  # rede fora: tenta de novo em 30 min
-                log(f"falha ao buscar preços: {exc}")
-                wait = 1800
-        else:
-            wait = REFRESH - age
-        time.sleep(max(60, wait))
-
-
 class Handler(BaseHTTPRequestHandler):
     server_version = "rs3-utils"
 
@@ -213,9 +222,7 @@ class Handler(BaseHTTPRequestHandler):
         if mod and rest is None:
             self.send(301, b"", "text/plain", {"Location": f"/{mod}/"})
         elif mod and rest == "api/prices" or path == "/api/prices":
-            with lock:
-                cached = read_json(PRICES, {})
-            self.send(200, {"updated": cached.get("updated"), "prices": cached.get("prices", {})})
+            self.send(200, prices_body())
         elif mod:
             self.send_file(os.path.join(MODULES_DIR, mod), rest if rest != "module.json" else "-")
         elif path == "/health":
@@ -246,9 +253,19 @@ class Handler(BaseHTTPRequestHandler):
             self.send_file(STATIC, rest)
 
 
+    def do_POST(self):
+        mod, rest, path = self.route()
+        if path == "/api/prices/refresh" or (mod and rest == "api/prices/refresh"):
+            code, body = refresh_prices()
+            self.send(code, body)
+        else:
+            self.send(404, {"status": "not_found"})
+
+
 if __name__ == "__main__":
     os.makedirs(DATA, exist_ok=True)
-    threading.Thread(target=price_loop, daemon=True).start()
+    if not os.path.exists(PRICES):  # primeira vez: sem cache nenhum, busca uma vez
+        refresh_prices()
     port = int(os.environ.get("PORT", "8000"))
     log(f"ouvindo na porta {port} ({', '.join(MODULES) or 'sem módulos'})")
     ThreadingHTTPServer(("0.0.0.0", port), Handler).serve_forever()

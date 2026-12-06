@@ -31,18 +31,19 @@ Custos e requisitos vêm da wiki do RS3 (página do Anachronia base camp e o mó
 
 ## Como funciona
 
-- `app/server.py`: servidor em Python puro (sem dependências). Entrega as páginas, consulta os hiscores (até `HISCORE_LIMIT` consultas por minuto por IP, padrão 10, com cache de 1 minuto por nick) e atualiza os preços do GE a cada `PRICE_REFRESH_HOURS` horas (padrão 6) em `data/prices.json`.
-- `app/static/`: página inicial (`index.html`) e o que é comum a todos os módulos: `shared.css` (cores e barra de navegação) e `shared.js` (monta a barra a partir da lista de módulos e cuida de Exportar/Importar).
-- `app/modules/<módulo>/`: um módulo por pasta, servido em `/<módulo>/`. Tem um `index.html` e um `module.json` com `nome`, `descricao`, `ordem`, `itens_ge` (itens do GE cujo preço o módulo usa) e, se precisar, `apelidos_ge` (nome usado na página → nome no GE).
+- `app/server.py`: servidor em Python puro (sem dependências). Entrega as páginas, consulta os hiscores (até `HISCORE_LIMIT` consultas por minuto por IP, padrão 10, com cache de 1 minuto por nick) e guarda os preços de todos os itens do GE em `data/prices.json`. Os preços só são atualizados pelo botão "Atualizar preços" (no máximo uma vez a cada `PRICE_COOLDOWN` segundos, padrão 180), ou uma vez ao subir o servidor se ainda não houver cache.
+- `app/static/`: página inicial (`index.html`) e o que é comum a todos os módulos: `shared.css` (cores e barra de navegação) e `shared.js` (monta a barra a partir da lista de módulos, cuida de Exportar/Importar e oferece `wikiLink(página, texto)` e `wikiUrl(página)` para nomes de itens virarem links para a wiki do RS3).
+- `app/modules/<módulo>/`: um módulo por pasta, servido em `/<módulo>/`. Tem um `index.html` e um `module.json` com `nome`, `descricao`, `ordem` e, se precisar, `apelidos_ge` (nome usado na página → nome no GE, para ter preço com outro nome).
 
-Rotas: `GET /` (página inicial), `GET /health`, `GET /api/modules` (lista de módulos), `GET /api/hiscore?player=<nick>` (skills do jogador nos hiscores oficiais do RS3), `GET /api/prices` (preços em cache, também em `/<módulo>/api/prices`).
+Rotas: `GET /` (página inicial), `GET /health`, `GET /api/modules` (lista de módulos), `GET /api/hiscore?player=<nick>` (skills do jogador nos hiscores oficiais do RS3), `GET /api/prices` (preços em cache e segundos até poder atualizar de novo, também em `/<módulo>/api/prices`), `POST /api/prices/refresh` (atualiza os preços se o intervalo mínimo já passou).
 
 ## Novo módulo
 
 1. Crie `app/modules/<nome>/` (letras minúsculas, números e hífen) com `index.html` e `module.json`.
 2. No `index.html`, inclua `/shared.css` no `<head>` e `<script src="/shared.js"></script>` logo no começo do `<body>`.
 3. Guarde a configuração no `localStorage` com uma chave própria e coloque essa chave em `<body data-store="chave">` (opcional: `data-store-req="campo"`, um campo que precisa ser lista no arquivo importado) para ganhar Exportar/Importar na barra. Para preços, `fetch('api/prices')`.
-4. Rode `docker compose up -d --build`. O módulo aparece na página inicial e na barra, e os itens novos de `itens_ge` são buscados no GE na hora.
+4. Use `wikiLink()` nos nomes de itens, rituais e construções que aparecem na tela (menos onde o elemento já é clicável por outro motivo).
+5. Rode `docker compose up -d --build`. O módulo aparece na página inicial e na barra.
 
 ## Rodar
 

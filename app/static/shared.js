@@ -1,5 +1,9 @@
 // Barra de navegação comum: lista os módulos a partir de /api/modules.
 // Em páginas com <body data-store="chave">, também exporta/importa a configuração salva no navegador.
+// wikiLink(página, texto?): link para a página da wiki do RS3 (a busca da wiki resolve nomes aproximados).
+window.wikiUrl=page=>'https://runescape.wiki/w/'+encodeURIComponent(String(page).replace(/ /g,'_'));
+window.wikiLink=(page,text)=>{const e=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  return '<a class="wl" href="'+wikiUrl(page)+'" target="_blank" rel="noopener" title="Abrir na wiki">'+e(text==null?page:text)+'</a>'};
 (function(){
   const cur=location.pathname.split('/')[1]||'';
   const nav=document.createElement('nav');nav.className='topnav';nav.setAttribute('aria-label','Módulos');

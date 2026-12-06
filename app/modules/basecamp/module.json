@@ -1,6 +1,5 @@
 {
   "nome": "Base camp",
   "descricao": "Anachronia base camp: informe seus recursos e as construções que quer fazer, e veja como distribuir os workers para terminar no menor tempo.",
-  "ordem": 2,
-  "itens_ge": []
+  "ordem": 2
 }
