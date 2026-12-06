@@ -64,6 +64,10 @@ td.nm .arr{color:var(--mute);font-weight:400;flex:none;margin-top:6px}
 .addk{border:0;background:none;padding:0;margin-left:8px;color:var(--vio);font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap}
 .addk:hover{text-decoration:underline}
 tr.kid td{border-bottom-style:dashed}
+tr.kmin td{padding-top:2px;padding-bottom:2px;text-align:left}
+.kmin button{border:0;background:none;padding:3px 0;font-size:12.5px;color:var(--mute);cursor:pointer;text-align:left}
+.kmin button:hover{color:var(--vio)}
+.kmin .ck{color:var(--ecto);font-weight:700;margin-right:4px}
 /* cada item principal começa um bloco: linha grossa em cima, fundo leve e um respiro */
 tbody tr.root td{border-top:3px solid color-mix(in srgb,var(--vio) 35%,var(--line));padding-top:12px}
 tbody tr.root:first-child td,tbody tr.sep+tr.root td{border-top:0}
@@ -79,18 +83,18 @@ td.nm .pt{display:block;font-size:12px;color:var(--mute);font-weight:400}
 td input[type=text]{width:7.5em;text-align:right;padding:5px 7px;background:var(--bg);border:1px solid var(--line);border-radius:6px;font-variant-numeric:tabular-nums}
 tr.done td{background:color-mix(in srgb,var(--ecto) 9%,transparent)}
 tr.done .spr{opacity:.7}
-.sink tr.done td{background:none;color:var(--mute)}
-.sink tr.done td.nm .tx>a,.sink tr.done td.nm .pt,.sink tr.done td:nth-child(n+4){text-decoration:line-through;text-decoration-color:var(--mute)}
-.sink tr.done td.ok{color:var(--mute)}
-.sink tr.done .spr{opacity:.45;filter:grayscale(1)}
-.sink tr.done input{color:var(--mute)}
+.sink tr.done.root td{background:none;color:var(--mute)}
+.sink tr.done.root td.nm .tx>a,.sink tr.done.root td.nm .pt,.sink tr.done.root td:nth-child(n+4){text-decoration:line-through;text-decoration-color:var(--mute)}
+.sink tr.done.root td.ok{color:var(--mute)}
+.sink tr.done.root .spr{opacity:.45;filter:grayscale(1)}
+.sink tr.done.root input{color:var(--mute)}
 td.nm .pg{display:flex;align-items:center;gap:8px;margin-top:4px;max-width:16em}
 .pg .tr{flex:1;height:6px;border-radius:3px;background:color-mix(in srgb,var(--line) 70%,transparent);overflow:hidden}
 .pg .tr i{display:block;height:100%;border-radius:3px;background:var(--acc);transition:width .2s}
 .pg.full .tr i{background:var(--ecto)}
 .pg b{font-size:12px;font-weight:600;color:var(--mute);min-width:3.2em;text-align:right;font-variant-numeric:tabular-nums}
-.sink tr.done .pg .tr i{background:color-mix(in srgb,var(--mute) 45%,transparent)}
-.sink tr.done .pg b{text-decoration:line-through}
+.sink tr.done.root .pg .tr i{background:color-mix(in srgb,var(--mute) 45%,transparent)}
+.sink tr.done.root .pg b{text-decoration:line-through}
 tr.sep button{border:0;background:none;padding:2px 0;font:inherit;color:inherit;display:inline-flex;gap:6px;align-items:center}
 tr.sep button:hover{color:var(--vio)}
 tr.sep .car{display:inline-block;transition:transform .15s;font-size:11px}
@@ -161,6 +165,21 @@ const num=(v,dec)=>{const t=String(v).trim().toLowerCase().replace(/\s/g,'');con
   if(m){const x=parseFloat(m[1].replace(/\./g,'').replace(',','.'));return isNaN(x)?0:Math.round(x*{k:1e3,m:1e6,b:1e9}[m[2]])}
   if(dec&&/^\d*[.,]\d+$/.test(t)){const x=parseFloat(t.replace(',','.'));return isNaN(x)?0:x}
   const n=parseInt(t.replace(/\D/g,''),10);return isNaN(n)?0:n};
+// contas simples no Tenho: 28+28, 3*500, (10k-250)/2; números como nos outros campos
+const calc=v=>{
+  const src=String(v).toLowerCase().replace(/\s/g,'').replace(/x/g,'*');
+  if(!/[-+*/()]/.test(src.replace(/^-/,'')))return num(v);
+  const tk=src.match(/\d[\d.,]*[kmb]?|[-+*/()]/g);
+  if(!tk||tk.join('')!==src)return null;
+  let i=0;
+  const val=t=>{const m=t.match(/^([\d.,]+)([kmb]?)$/);let x;
+    if(m[2]||m[1].includes(','))x=parseFloat(m[1].replace(/\./g,'').replace(',','.'));else x=parseFloat(m[1].replace(/\./g,''));
+    return x*({k:1e3,m:1e6,b:1e9}[m[2]]||1)};
+  const atom=()=>{const t=tk[i++];if(t==='-')return -atom();if(t==='('){const x=sum();if(tk[i++]!==')')throw 0;return x}
+    if(t&&/^\d/.test(t))return val(t);throw 0};
+  const prod=()=>{let x=atom();while(tk[i]==='*'||tk[i]==='/'){const o=tk[i++],y=atom();x=o==='*'?x*y:x/y}return x};
+  const sum=()=>{let x=prod();while(tk[i]==='+'||tk[i]==='-'){const o=tk[i++],y=prod();x=o==='+'?x+y:x-y}return x};
+  try{const r=sum();if(i!==tk.length||!isFinite(r))return null;return Math.max(0,Math.round(r))}catch(e){return null}};
 const fmtPer=n=>n.toLocaleString('pt-BR',{maximumFractionDigits:3});
 const wl=(page,text)=>window.wikiLink?wikiLink(page,text):esc(text==null?page:text);
 const spr=(id,alt)=>id?`<img class="spr" src="/api/icon/${id}.gif" alt="${esc(alt)}" loading="lazy" width="36" height="32">`:`<span class="spr e" title="Sem ícone">—</span>`;
@@ -168,6 +187,7 @@ const PRICE={};let pDate=null;
 // caminho de um item na árvore: "2" (item da lista) ou "2.0.1" (ingrediente de ingrediente)
 const node=path=>{let n=null,arr=S.items;for(const k of String(path).split('.')){n=arr[+k];if(!n)return null;arr=n.kids}return n};
 const siblings=path=>{const ks=String(path).split('.');const last=+ks.pop();return{arr:ks.length?node(ks.join('.')).kids:S.items,i:last}};
+const openK=new Set(); // ingredientes completos que a pessoa abriu de novo
 let addTo=null; // caminho do item que está recebendo ingrediente
 
 // ---- busca
@@ -249,22 +269,33 @@ function render(){
   const nDone=trees.filter(done).length;
   const row=r=>{const {it,path,depth,need,miss}=r,p=price(it),kid=depth>0,crafted=it.kids.length>0;
     const d=need>0&&miss===0,idle=kid&&need===0;
-    const nm=`<div class="it" style="margin-left:${depth*22}px">${kid?'<span class="arr">↳</span>':''}${spr(it.id,it.nome)}<div class="tx">${wl(it.nome)}${depth<MAXD?`<button type="button" class="addk" data-addk="${path}" title="Adicionar um ingrediente de ${esc(it.nome)}">+ ingrediente</button>`:''}${it.pt&&it.pt!==it.nome?`<span class="pt">${esc(it.pt)}</span>`:''}${pgBar(it,need)}</div></div>`;
+    const nm=`<div class="it" style="margin-left:${depth*22}px">${kid?'<span class="arr">↳</span>':''}${spr(it.id,it.nome)}<div class="tx">${wl(it.nome)}${kid&&(d||idle)?`<button type="button" class="addk" data-kx="${path}" title="Esconder de novo">recolher</button>`:''}${depth<MAXD?`<button type="button" class="addk" data-addk="${path}" title="Adicionar um ingrediente de ${esc(it.nome)}">+ ingrediente</button>`:''}${it.pt&&it.pt!==it.nome?`<span class="pt">${esc(it.pt)}</span>`:''}${pgBar(it,need)}</div></div>`;
     const needCell=kid?`<span class="per" title="Quantos ${esc(it.nome)} por unidade do item de cima">×<input type="text" inputmode="decimal" class="pi" data-per="${path}" value="${fmtPer(it.per)}" aria-label="${esc(it.nome)} por unidade"></span><span class="calc">= ${fmt(need)}</span>`
       :`<input type="text" inputmode="numeric" data-need="${path}" value="${it.need?fmt(it.need):''}" placeholder="0" aria-label="Preciso de ${esc(it.nome)}">`;
     return `<tr class="${d?'done':''}${kid?' kid':' root'}${idle?' idle':''}"><td class="l nm">${nm}</td>
       <td>${needCell}</td>
-      <td>${need>it.have?`<button type="button" class="okb" data-fill="${path}" title="Preencher o Tenho com ${fmt(need)}" aria-label="Tenho ${esc(it.nome)}: preencher com ${fmt(need)}">ok</button>`:''}<input type="text" inputmode="numeric" data-have="${path}" value="${it.have?fmt(it.have):''}" placeholder="0" aria-label="Tenho de ${esc(it.nome)}"></td>
+      <td>${need>it.have?`<button type="button" class="okb" data-fill="${path}" title="Preencher o Tenho com ${fmt(need)}" aria-label="Tenho ${esc(it.nome)}: preencher com ${fmt(need)}">ok</button>`:''}<input type="text" data-have="${path}" value="${it.have?fmt(it.have):''}" placeholder="0" aria-label="Tenho de ${esc(it.nome)}" title="Aceita contas: 28+28, 3*500, 10k-250"></td>
       <td class="${d?'ok':miss?'miss':'mute'}">${d?'ok':need?fmt(miss):'—'}</td>
       <td class="mute">${crafted?'<span title="O custo vem dos ingredientes">receita</span>':S.iron?`<input type="text" inputmode="numeric" class="ip" data-ip="${path}" value="${it.ip?fmt(it.ip):''}" placeholder="—" aria-label="Preço de ${esc(it.nome)}" title="Preço por unidade (ex.: o da loja)">`:p?gp(p):'—'}</td>
       <td>${r.cost?gp(r.cost):'—'}</td>
       <td><button type="button" class="del" data-del="${path}" title="Remover${crafted?' com os ingredientes':''}" aria-label="Remover ${esc(it.nome)}">×</button></td></tr>`};
+  // ingrediente completo (ou que não é mais preciso) vira uma linha de texto; clicar abre de novo
+  const rowsHtml=rows=>{let out='',skip=null;
+    for(const r of rows){
+      if(skip&&r.path.startsWith(skip))continue;skip=null;
+      const kidDone=r.depth>0&&(r.need===0||r.miss===0);
+      if(kidDone&&!openK.has(r.path)){
+        const sub=rows.filter(x=>x.path.startsWith(r.path+'.')).length;
+        out+=`<tr class="kmin"><td colspan="7"><button type="button" data-kx="${r.path}" style="margin-left:${r.depth*22}px" title="Mostrar ${esc(r.it.nome)}">↳ <span class="ck">✓</span>${esc(r.it.nome)} · ${r.need?fmt(r.it.have)+'/'+fmt(r.need):'não precisa mais'}${sub?` · +${sub} ingrediente${sub>1?'s':''}`:''}</button></td></tr>`;
+        skip=r.path+'.';continue}
+      out+=row(r)}
+    return out};
   if(!S.items.length){$('#list').innerHTML='<p class="empty">Lista vazia. Busque um item acima para começar.</p>'}
   else{
     $('#list').innerHTML=`<div class="scroll"><table class="${sink?'sink':''}"><thead><tr><th class="l">Item</th><th>Preciso</th><th>Tenho</th><th>Falta</th><th>Preço</th><th>Custo da falta</th><th></th></tr></thead><tbody>`+
-      act.map(t=>t.rows.map(row).join('')).join('')+
+      act.map(t=>rowsHtml(t.rows)).join('')+
       (fin.length?`<tr class="sep"><td colspan="7"><button type="button" id="tgl" aria-expanded="${!!S.open}"><span class="car">▶</span>${act.length?'':'Tudo completo · '}Completos (${fin.length})${S.open?'':' · mostrar'}</button></td></tr>`:'')+
-      (S.open?fin.map(t=>t.rows.map(row).join('')).join(''):'')+
+      (S.open?fin.map(t=>rowsHtml(t.rows)).join(''):'')+
       `</tbody><tfoot><tr><td class="l">${S.items.length} ${S.items.length>1?'itens':'item'}</td><td></td><td></td><td></td><td></td><td>${totCost?gp(totCost):'—'}</td><td></td></tr></tfoot></table></div>`;
   }
   $('#pnote').textContent=(S.iron?'Ironman: sem preços do GE. Digite o preço de cada item (o da loja, por exemplo) para ver o custo do que falta.':pDate?`Preços do GE de ${pDate.split(' ')[0].split('-').reverse().join('/')} ${pDate.split(' ')[1]||''}. O custo considera só o que falta.`:'')+
@@ -278,7 +309,7 @@ document.addEventListener('change',e=>{
   const path=ds.need??ds.have??ds.ip??ds.per;
   if(path!=null){const it=node(path);if(!it)return;
     if(ds.need!=null)it.need=num(t.value);
-    else if(ds.have!=null)it.have=num(t.value);
+    else if(ds.have!=null){const r=calc(t.value);if(r==null){t.setCustomValidity('Conta inválida');t.reportValidity();t.setCustomValidity('');return}it.have=r}
     else if(ds.ip!=null)it.ip=num(t.value);
     else it.per=num(t.value,true)||1;
     save();render()}
@@ -290,12 +321,13 @@ document.addEventListener('keydown',e=>{const d=e.target.dataset;if(e.key==='Ent
 document.addEventListener('click',e=>{
   const t=e.target.closest('button');if(!t)return;
   if(t.id==='tgl'){S.open=!S.open;save();render()}
+  else if(t.dataset.kx!=null){const k=t.dataset.kx;openK.has(k)?openK.delete(k):openK.add(k);render()}
   else if(t.id==='tgtx'){setTarget(null)}
   else if(t.dataset.addk!=null){setTarget(t.dataset.addk);box.focus();box.scrollIntoView({block:'center',behavior:'smooth'})}
   else if(t.dataset.fill!=null){const p=t.dataset.fill,it=node(p);if(!it)return;
     const rows=[];const top=p.split('.')[0];walk(S.items[+top],top,0,S.items[+top].need,rows);
     const r=rows.find(x=>x.path===p);if(r){it.have=r.need;save();render()}}
-  else if(t.dataset.del!=null){const {arr,i}=siblings(t.dataset.del);arr.splice(i,1);save();setTarget(null)}
+  else if(t.dataset.del!=null){const {arr,i}=siblings(t.dataset.del);arr.splice(i,1);openK.clear();save();setTarget(null)}
   else if(t.id==='clr'){
     if(t.dataset.armed){S.items=[];delete t.dataset.armed;t.textContent='Limpar lista';save();setTarget(null)}
     else{t.dataset.armed=1;t.textContent='Clique de novo para limpar';setTimeout(()=>{if(t.dataset.armed){delete t.dataset.armed;t.textContent='Limpar lista'}},4000)}
