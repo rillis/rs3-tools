@@ -44,6 +44,7 @@ button:hover{border-color:var(--vio)}
 .stock{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
 .stock .sc small{display:block;font-size:12px;color:var(--ecto);text-align:right;padding:2px 8px 0;font-variant-numeric:tabular-nums;min-height:0}
 .stock .sc small:empty{display:none}
+.stock .sc small.fix{color:var(--mute)}
 .stock label{flex-direction:row;align-items:center;gap:8px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 8px}
 .stock input{border:0;padding:4px 2px;text-align:right;font-variant-numeric:tabular-nums;background:transparent}
 .stock input:focus-visible{outline:none}
@@ -267,7 +268,7 @@ function render(){
   $('#wknote').textContent=`Pelos tiers, você tem ${maxWorkers()} workers. Deixe o campo Workers vazio para usar esse número, ou digite outro se tiver menos livres.`;
   $('#capnote').textContent=L?`Travado em ${when(L.at)}. Os campos mostram o estoque na hora da trava; embaixo, o estimado agora.`
     :`Capacidade do Storehouse: ${fmt(cap)} de cada recurso.`+(R.some((r,i)=>have[i]>cap)?' Algum valor está acima disso; confira.':'');
-  document.querySelectorAll('[data-est]').forEach(e=>{const i=R.indexOf(e.dataset.est);e.textContent=L?'agora ≈ '+fmt(now[i]):''});
+  document.querySelectorAll('[data-est]').forEach(e=>{const i=R.indexOf(e.dataset.est);e.textContent=L?'agora ≈ '+fmt(now[i]):'';e.classList.toggle('fix',!!L&&(!(L.w[i]>0)||have[i]>=cap))});
   document.querySelectorAll('#stock input,.set select,.set input,#list input,#list button,#pick,#addb,#clr').forEach(e=>e.disabled=!!L);
 
   const kp=[];let html='';
