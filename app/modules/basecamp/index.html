@@ -79,6 +79,8 @@ tfoot td{font-weight:700}
 .big{font:700 22px/1.25 Cinzel,Georgia,serif;margin:0 0 12px}
 .lockbar{background:var(--bg);border:1px solid var(--acc);border-radius:9px;padding:10px 12px;margin-top:12px;font-size:14px}
 .lockbar b{color:var(--acc)}
+.better{border:1px solid var(--vio);border-radius:9px;padding:10px 12px;margin-top:12px;font-size:14px;background:color-mix(in srgb,var(--vio) 10%,transparent)}
+.better b{color:var(--vio)}.better .bw{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:6px;color:var(--mute)}.better .bw span b{color:var(--ink)}
 button.pri{background:var(--vio);border-color:var(--vio);color:#fff;font-weight:600}
 input:disabled,select:disabled,button:disabled{opacity:.6;cursor:not-allowed}
 .btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
@@ -203,6 +205,7 @@ const workers=()=>Math.max(1,Math.min(70,S.wk||maxWorkers()));
 const dur=t=>{const m=t*TICK_MIN;if(!m)return'agora';const d=Math.floor(m/1440),h=Math.floor(m%1440/60),mi=m%60;
   return [d&&d+'d',h&&h+'h',mi&&mi+'min'].filter(Boolean).join(' ')};
 const TICK_MS=TICK_MIN*60000;
+const BETTER_TICKS=3; // avisa da distribuição melhor só a partir de 30 min de ganho
 const whenS=ms=>new Date(ms).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}).replace(',','');
 const when=ms=>{const d=new Date(ms);
   return d.toLocaleString('pt-BR',{weekday:'short',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})};
@@ -298,6 +301,11 @@ function render(){
     html+=`<div class="tiles">`+R.map((r,i)=>`<div class="tile${fin[i]?'':' zero'}${neck[i]?' neck':''}" title="${RN[r]}">
       <a class="wl ico-l" href="${wikiUrl(RPAGE(r))}" target="_blank" rel="noopener" title="${RN[r]} na wiki"><img src="img/${r}.png" alt="${RN[r]}"></a><b>${fin[i]}</b><span>${miss[i]?dur(tl(i)):'ok'}</span></div>`).join('')+`</div>`;
     if(L){
+      // a distribuição travada ainda é a melhor? com o estoque estimado de agora, outra pode terminar antes
+      const best=T>0?plan(miss,W):null;
+      if(best&&T-best.T>=BETTER_TICKS)
+        html+=`<div class="better"><b>Tem uma distribuição melhor agora.</b> Com o estoque estimado, dá para terminar em ${dur(best.T)} em vez de ${dur(T)} (${dur(T-best.T)} mais cedo). Para usar, destrave com o estimado e coloque os workers de novo.
+          <div class="bw">${R.map((r,i)=>best.w[i]?`<span>${RN[r]}: <b>${best.w[i]}</b>${best.w[i]!==L.w[i]?` (era ${L.w[i]||0})`:''}</span>`:'').join('')}</div></div>`;
       html+=`<div class="lockbar"><b>Travado</b> em ${when(L.at)}: o horário e o estoque estimado contam a partir daí.
         <div class="btns"><button id="unlockest" class="pri">Destravar e usar o estimado</button><button id="unlock">Destravar</button></div></div>`;
     }else{

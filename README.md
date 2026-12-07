@@ -29,7 +29,7 @@ Planejador de workers do Anachronia base camp. Você informa os tiers do Town Ha
 
 Custos e requisitos vêm da wiki do RS3 (página do Anachronia base camp e o módulo da calculadora de workers). Os ícones dos recursos são os da wiki, em `app/modules/basecamp/img/`.
 
-Depois de colocar os workers no jogo, o botão **Travar** guarda a hora e a distribuição: a previsão de término deixa de andar e embaixo de cada recurso do estoque aparece o estimado de agora. Ao destravar, dá para manter o estoque digitado ou usar o estimado.
+Depois de colocar os workers no jogo, o botão **Travar** guarda a hora e a distribuição: a previsão de término deixa de andar e embaixo de cada recurso do estoque aparece o estimado de agora. Ao destravar, dá para manter o estoque digitado ou usar o estimado. Enquanto está travado, se com o estoque estimado outra distribuição terminar pelo menos 30 minutos antes, aparece um aviso com o tempo que dá para ganhar e quantos workers colocar em cada recurso.
 
 ### Checklist
 
