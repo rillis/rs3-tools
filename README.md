@@ -33,7 +33,7 @@ Depois de colocar os workers no jogo, o botão **Travar** guarda a hora e a dist
 
 ### Checklist
 
-Lista de itens para juntar. A busca procura nos itens do GE pelo nome em inglês ou em português e mostra o ícone oficial do jogo e o preço. Itens fora do GE entram sem ícone. Para cada item: quanto precisa, quanto tem (o "ok" preenche com o que precisa), quanto falta e o custo do que falta no preço do GE. Os campos aceitam `10k`, `2,5m` e `1b`. Em "+ ingrediente" dá para montar a receita de um item, com até 5 níveis: cada ingrediente tem a quantidade por unidade do item de cima, e o quanto precisa sai do que ainda falta dele. Item com receita tem o custo somado pelos ingredientes. A opção Ironman troca os preços do GE por um preço digitado em cada item.
+Lista de itens para juntar. A busca procura nos itens do GE pelo nome em inglês ou em português e mostra o ícone oficial do jogo e o preço. Itens fora do GE entram sem ícone. Para cada item: quanto precisa, quanto tem (o "ok" preenche com o que precisa), quanto falta e o custo do que falta no preço do GE. Os campos aceitam `10k`, `2,5m` e `1b`, e Preciso e Tenho aceitam contas simples (`28+28`, `3*500`, `10k-250`). Em "+ ingrediente" dá para montar a receita de um item, com até 5 níveis: cada ingrediente tem a quantidade por unidade do item de cima, e o quanto precisa sai do que ainda falta dele. Item com receita tem o custo somado pelos ingredientes. As receitas ficam guardadas no navegador (e vão junto no Exportar): ao adicionar de novo um item, os ingredientes vêm juntos. As receitas dos frames do Fort Forinthry (frame → 3 refined planks → 4 planks cada) já vêm prontas. A opção Ironman troca os preços do GE por um preço digitado em cada item.
 
 ## Como funciona
 

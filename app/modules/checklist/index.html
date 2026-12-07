@@ -129,7 +129,7 @@ td input.pi{width:4.5em}
       <ul class="sug" id="sug" role="listbox" hidden></ul>
     </div>
     <div class="tgt" id="tgt" hidden></div>
-    <p class="hint">Itens do GE vêm com o ícone oficial e o preço. Item que não é do GE pode ser adicionado sem ícone. Em “+ ingrediente” você monta a receita de um item: a quantidade de cada ingrediente sai do que falta do item de cima.</p>
+    <p class="hint">Itens do GE vêm com o ícone oficial e o preço. Item que não é do GE pode ser adicionado sem ícone. Em “+ ingrediente” você monta a receita de um item: a quantidade de cada ingrediente sai do que falta do item de cima. As receitas ficam guardadas: da próxima vez que você adicionar o item, os ingredientes vêm juntos (os frames já vêm prontos).</p>
   </section>
 
   <section>
@@ -156,6 +156,39 @@ const clean=(it,d)=>({id:Number.isInteger(it.id)?it.id:null,nome:it.nome.slice(0
   need:+it.need||0,per:Math.max(0,+it.per||0)||1,have:+it.have||0,ip:+it.ip||0,
   kids:d<MAXD&&Array.isArray(it.kids)?it.kids.filter(k=>k&&typeof k.nome==='string').map(k=>clean(k,d+1)):[]});
 S.items=S.items.filter(it=>it&&typeof it.nome==='string').map(it=>clean(it,0));
+
+// ---- receitas guardadas: item -> ingredientes de um nível (cada ingrediente usa a própria receita)
+const rkey=it=>it.id?'id:'+it.id:'n:'+it.nome.toLowerCase();
+const ing=(id,nome,pt,per)=>({id,nome,pt,per});
+const BUILTIN={};
+// frames do Fort Forinthry: 1 frame = 3 refined planks; 1 refined plank = 4 planks
+for(const [f,r,pl] of [
+  [[54452,'Wooden frame','Estrutura de madeira'],[54444,'Refined planks','Tábuas refinadas'],[960,'Plank','Tábua']],
+  [[54454,'Oak frame','Estrutura de carvalho'],[54446,'Refined Oak planks','Tábuas de Carvalho refinadas'],[8778,'Oak plank','Tábua de carvalho']],
+  [[54848,'Willow frame','Estrutura de salgueiro'],[54836,'Refined Willow planks','Tábuas de salgueiro refinadas'],[54860,'Willow plank','Tábua de salgueiro']],
+  [[54456,'Teak frame','Estrutura de teca'],[54448,'Refined Teak planks','Tábuas de Teca refinadas'],[8780,'Teak plank','Tábua de teca']],
+  [[54850,'Maple frame','Estrutura de bordo'],[54838,'Refined Maple planks','Tábuas de bordo refinadas'],[54862,'Maple plank','Tábua de bordo']],
+  [[54852,'Acadia frame','Estrutura de acádia'],[54840,'Refined Acadia planks','Tábuas de acádia refinadas'],[54864,'Acadia plank','Tábua de acádia']],
+  [[54458,'Mahogany frame','Estrutura de mogno'],[54450,'Refined Mahogany planks','Tábuas de Mogno refinadas'],[8782,'Mahogany plank','Tábua de mogno']],
+  [[54854,'Yew frame','Estrutura de teixo'],[54842,'Refined Yew planks','Tábuas de teixo refinadas'],[54866,'Yew plank','Tábua de teixo']],
+  [[54856,'Magic frame','Estrutura mágica'],[54844,'Refined Magic planks','Tábuas mágicas refinadas'],[54868,'Magic plank','Tábua mágica']],
+  [[54858,'Elder frame','Estrutura anciã'],[54846,'Refined Elder planks','Tábuas anciãs refinadas'],[54870,'Elder plank','Tábua anciã']],
+  [[63439,'Eternal frame','Estrutura eterna'],[63437,'Refined Eternal planks','Tábuas eternas refinadas'],[63190,'Eternal plank','Tábua eterna']],
+]){BUILTIN['id:'+f[0]]=[ing(...r,3)];BUILTIN['id:'+r[0]]=[ing(...pl,4)]}
+if(!S.rec||typeof S.rec!=='object'||Array.isArray(S.rec))S.rec={};
+for(const k of Object.keys(S.rec))if(!Array.isArray(S.rec[k]))delete S.rec[k];
+const recipeOf=it=>S.rec[rkey(it)]??BUILTIN[rkey(it)]??null;
+// coloca a receita guardada num item sem ingredientes, descendo pelos ingredientes (sem repetir item no mesmo ramo)
+function applyRecipe(it,depth=0,seen=new Set()){
+  const key=rkey(it);if(seen.has(key))return;
+  const rec=recipeOf(it);
+  if(!it.kids.length&&rec&&depth<MAXD)it.kids=rec.filter(c=>c&&typeof c.nome==='string').map(c=>clean(c,depth+1));
+  const s2=new Set(seen).add(key);
+  for(const k of it.kids)applyRecipe(k,depth+1,s2);
+}
+// guarda os ingredientes atuais do item como a receita dele (lista vazia = sem receita, vale sobre a pronta)
+function remember(it){if(it)S.rec[rkey(it)]=it.kids.map(k=>ing(k.id,k.nome,k.pt,k.per))}
+const parentOf=path=>{const ks=String(path).split('.');ks.pop();return ks.length?node(ks.join('.')):null};
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -166,7 +199,7 @@ const num=(v,dec)=>{const t=String(v).trim().toLowerCase().replace(/\s/g,'');con
   if(m){const x=parseFloat(m[1].replace(/\./g,'').replace(',','.'));return isNaN(x)?0:Math.round(x*{k:1e3,m:1e6,b:1e9}[m[2]])}
   if(dec&&/^\d*[.,]\d+$/.test(t)){const x=parseFloat(t.replace(',','.'));return isNaN(x)?0:x}
   const n=parseInt(t.replace(/\D/g,''),10);return isNaN(n)?0:n};
-// contas simples no Tenho: 28+28, 3*500, (10k-250)/2; números como nos outros campos
+// contas simples no Preciso e no Tenho: 28+28, 3*500, (10k-250)/2; números como nos outros campos
 const calc=v=>{
   const src=String(v).toLowerCase().replace(/\s/g,'').replace(/x/g,'*');
   if(!/[-+*/()]/.test(src.replace(/^-/,'')))return num(v);
@@ -237,7 +270,7 @@ function pick(i){
   const par=addTo!=null?node(addTo):null;
   const arr=par?par.kids:S.items;
   let k=arr.findIndex(x=>h?x.id===h.id:(!x.id&&x.nome.toLowerCase()===it.nome.toLowerCase()));
-  if(k<0){arr.push(it);k=arr.length-1;save()}
+  if(k<0){applyRecipe(it,par?addTo.split('.').length:0);arr.push(it);k=arr.length-1;if(par)remember(par);save();loadPrices()}
   const path=par?addTo+'.'+k:String(k);
   box.value='';hits=[];openSug(false);
   if(par)setTarget(null);else render();
@@ -272,7 +305,7 @@ function render(){
     const d=need>0&&miss===0,idle=kid&&need===0;
     const nm=`<div class="it" style="margin-left:${depth*22}px">${kid?'<span class="arr">↳</span>':''}${spr(it.id,it.nome)}<div class="tx">${wl(it.nome)}${kid&&(d||idle)?`<button type="button" class="addk" data-kx="${path}" title="Esconder de novo">recolher</button>`:''}${depth<MAXD?`<button type="button" class="addk" data-addk="${path}" title="Adicionar um ingrediente de ${esc(it.nome)}">+ ingrediente</button>`:''}${it.pt&&it.pt!==it.nome?`<span class="pt">${esc(it.pt)}</span>`:''}${pgBar(it,need)}</div></div>`;
     const needCell=kid?`<span class="per" title="Quantos ${esc(it.nome)} por unidade do item de cima">×<input type="text" inputmode="decimal" class="pi" data-per="${path}" value="${fmtPer(it.per)}" aria-label="${esc(it.nome)} por unidade"></span><span class="calc">= ${fmt(need)}</span>`
-      :`<input type="text" inputmode="numeric" data-need="${path}" value="${it.need?fmt(it.need):''}" placeholder="0" aria-label="Preciso de ${esc(it.nome)}">`;
+      :`<input type="text" data-need="${path}" value="${it.need?fmt(it.need):''}" placeholder="0" aria-label="Preciso de ${esc(it.nome)}" title="Aceita contas: 28+28, 3*500, 10k-250">`;
     return `<tr class="${d?'done':''}${kid?' kid':' root'}${idle?' idle':''}"><td class="l nm">${nm}</td>
       <td>${needCell}</td>
       <td>${need>it.have?`<button type="button" class="okb" data-fill="${path}" title="Preencher o Tenho com ${fmt(need)}" aria-label="Tenho ${esc(it.nome)}: preencher com ${fmt(need)}">ok</button>`:''}<input type="text" data-have="${path}" value="${it.have?fmt(it.have):''}" placeholder="0" aria-label="Tenho de ${esc(it.nome)}" title="Aceita contas: 28+28, 3*500, 10k-250"></td>
@@ -309,10 +342,9 @@ document.addEventListener('change',e=>{
   const t=e.target,ds=t.dataset;
   const path=ds.need??ds.have??ds.ip??ds.per;
   if(path!=null){const it=node(path);if(!it)return;
-    if(ds.need!=null)it.need=num(t.value);
-    else if(ds.have!=null){const r=calc(t.value);if(r==null){t.setCustomValidity('Conta inválida');t.reportValidity();t.setCustomValidity('');return}it.have=r}
+    if(ds.need!=null||ds.have!=null){const r=calc(t.value);if(r==null){t.setCustomValidity('Conta inválida');t.reportValidity();t.setCustomValidity('');return}it[ds.need!=null?'need':'have']=r}
     else if(ds.ip!=null)it.ip=num(t.value);
-    else it.per=num(t.value,true)||1;
+    else{it.per=num(t.value,true)||1;remember(parentOf(path))}
     save();render()}
   else if(t.id==='iron'){S.iron=t.checked;save();render()}
   else if(t.id==='sink'){S.sink=t.checked;save();render()}
@@ -328,7 +360,7 @@ document.addEventListener('click',e=>{
   else if(t.dataset.fill!=null){const p=t.dataset.fill,it=node(p);if(!it)return;
     const rows=[];const top=p.split('.')[0];walk(S.items[+top],top,0,S.items[+top].need,rows);
     const r=rows.find(x=>x.path===p);if(r){it.have=r.need;save();render()}}
-  else if(t.dataset.del!=null){const {arr,i}=siblings(t.dataset.del);arr.splice(i,1);openK.clear();save();setTarget(null)}
+  else if(t.dataset.del!=null){const {arr,i}=siblings(t.dataset.del);arr.splice(i,1);remember(parentOf(t.dataset.del));openK.clear();save();setTarget(null)}
   else if(t.id==='clr'){
     if(t.dataset.armed){S.items=[];delete t.dataset.armed;t.textContent='Limpar lista';save();setTarget(null)}
     else{t.dataset.armed=1;t.textContent='Clique de novo para limpar';setTimeout(()=>{if(t.dataset.armed){delete t.dataset.armed;t.textContent='Limpar lista'}},4000)}
@@ -336,8 +368,11 @@ document.addEventListener('click',e=>{
 });
 
 render();
-const ids=[];(function col(a){for(const it of a){if(it.id)ids.push(it.id);col(it.kids)}})(S.items);
-fetch('/api/items?ids='+[...new Set(ids)].join(',')).then(r=>r.json()).then(d=>{for(const it of d.itens||[])PRICE[it.id]=it.preco;pDate=d.updated;render()}).catch(()=>{});
+// preço do GE dos itens da lista que ainda não têm (na abertura e quando uma receita traz ingredientes)
+function loadPrices(all){const ids=[];(function col(a){for(const it of a){if(it.id&&(all||!(it.id in PRICE)))ids.push(it.id);col(it.kids)}})(S.items);
+  if(!ids.length&&!all)return;
+  fetch('/api/items?ids='+[...new Set(ids)].join(',')).then(r=>r.json()).then(d=>{for(const it of d.itens||[])PRICE[it.id]=it.preco;pDate=d.updated;render()}).catch(()=>{})}
+loadPrices(true);
 </script>
 </body>
 </html>
