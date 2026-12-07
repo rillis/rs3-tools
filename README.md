@@ -35,6 +35,17 @@ Depois de colocar os workers no jogo, o botão **Travar** guarda a hora e a dist
 
 Lista de itens para juntar. A busca procura nos itens do GE pelo nome em inglês ou em português e mostra o ícone oficial do jogo e o preço. Itens fora do GE entram sem ícone. Para cada item: quanto precisa, quanto tem (o "ok" preenche com o que precisa), quanto falta e o custo do que falta no preço do GE. Os campos aceitam `10k`, `2,5m` e `1b`, e Preciso e Tenho aceitam contas simples (`28+28`, `3*500`, `10k-250`). Em "+ ingrediente" dá para montar a receita de um item, com até 5 níveis: cada ingrediente tem a quantidade por unidade do item de cima, e o quanto precisa sai do que ainda falta dele. Item com receita tem o custo somado pelos ingredientes. As receitas ficam guardadas no navegador (e vão junto no Exportar): ao adicionar de novo um item, os ingredientes vêm juntos. As receitas dos frames do Fort Forinthry (frame → 3 refined planks → 4 planks cada) já vêm prontas. A opção Ironman troca os preços do GE por um preço digitado em cada item.
 
+### Rotina
+
+Painel das atividades repetíveis, separadas em Diário, Semanal, Mensal e Shop runs. Clicar numa atividade marca como feita (fica verde, com a hora) e ela volta a ficar pendente sozinha no reset do jogo:
+
+- diário às 00:00 UTC, semanal na quarta às 00:00 UTC e mensal no dia 1º às 00:00 UTC; as shop runs seguem o reset semanal;
+- cada grupo mostra quantas já foram feitas, quanto falta para o próximo reset (no fuso do navegador) e um botão para desmarcar tudo;
+- o Thalmund's Wares só pode ser marcado na quarta (UTC); no resto da semana fica apagado com a contagem até abrir;
+- cada atividade tem uma anotação livre, editada num modal, e um link para a página da wiki.
+
+A lista de atividades fica no começo do script de `app/modules/rotina/index.html` (`ACTS`).
+
 ## Como funciona
 
 - `app/server.py`: servidor em Python puro (sem dependências). Entrega as páginas, consulta os hiscores (até `HISCORE_LIMIT` consultas por minuto por IP, padrão 10, com cache de 1 minuto por nick) e guarda os preços de todos os itens do GE (com id e nome em português) em `data/prices.json`. Os ícones oficiais dos itens são baixados na primeira vez que alguém pede e ficam em `data/icons/`. Os preços só são atualizados pelo botão "Atualizar preços" (no máximo uma vez a cada `PRICE_COOLDOWN` segundos, padrão 180), ou uma vez ao subir o servidor se ainda não houver cache.

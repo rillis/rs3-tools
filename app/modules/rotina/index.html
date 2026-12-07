@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Rotina · RS3 Utilitários</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="stylesheet" href="/shared.css">
+<style>
+/* VOICE a quick look before logging in: what is still left before the next reset
+   PICTURE a board of tiles, grey = to do, ecto green = done
+   COLOUR same night-violet as the other modules; ecto green = done, candle orange = reset soon
+   LAYOUT one wide column, one section per reset type, tiles in a grid */
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;margin:0}
+.pad{padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px))}
+header{background:var(--band);color:#efe8ff;padding-bottom:22px}
+header .in{max-width:1320px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:18px 40px;align-items:end}
+@media(max-width:900px){header .in{grid-template-columns:minmax(0,1fr)}}
+h1{font:700 clamp(30px,4vw,44px)/1.05 Cinzel,Georgia,serif;margin:0}
+header p{margin:6px 0 0;color:#c9bde6;max-width:60ch}
+.kpis{display:grid;grid-template-columns:repeat(4,max-content);gap:10px 30px}
+@media(max-width:600px){.kpis{grid-template-columns:repeat(2,max-content)}}
+.kpi b{display:block;font:700 clamp(20px,2.4vw,28px)/1.1 Cinzel,Georgia,serif;color:#fff;white-space:nowrap}
+.kpi span{font-size:13px;color:#b9abd9}
+.kpi.ok b{color:#7ff0b5}
+main{max-width:1320px;margin:0 auto;padding-block:22px 40px}
+section{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px}
+section+section{margin-top:16px}
+.sh{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;margin-bottom:12px}
+h2{font:700 20px/1.2 Cinzel,Georgia,serif;margin:0}
+.sh .cnt{font-size:14px;color:var(--mute);font-variant-numeric:tabular-nums}
+.sh .rs{font-size:14px;color:var(--mute)}
+.sh .rs b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+.sh .rs.soon b{color:var(--acc)}
+.sh .sp{flex:1}
+button{font:inherit;font-size:14px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:5px 10px;cursor:pointer}
+button:hover{border-color:var(--vio)}
+button:focus-visible,textarea:focus-visible,a:focus-visible{outline:2px solid var(--vio);outline-offset:1px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+.card{position:relative;display:flex;flex-direction:column;background:var(--bg);border:1px solid var(--line);border-radius:9px;transition:background .15s,border-color .15s}
+.card .chk{all:unset;box-sizing:border-box;display:grid;grid-template-columns:22px minmax(0,1fr);gap:10px;align-items:start;padding:11px 12px 6px;cursor:pointer;border-radius:9px 9px 0 0}
+.card .chk:focus-visible{outline:2px solid var(--vio);outline-offset:-2px}
+.box{width:22px;height:22px;border-radius:6px;border:2px solid var(--line);display:grid;place-items:center;margin-top:1px;color:transparent;font-weight:800;font-size:14px;line-height:1}
+.card .nm{font-weight:600;line-height:1.3}
+.card .tip{display:block;font-size:12.5px;color:var(--mute);font-weight:400;margin-top:2px}
+.card .ft{display:flex;align-items:center;gap:8px;padding:0 12px 9px 44px;font-size:12.5px;color:var(--mute);min-height:26px}
+.card .ft .when{flex:1;font-variant-numeric:tabular-nums}
+.card .ft a{color:var(--mute)}
+.card .ft a:hover{color:var(--vio)}
+.nb{border:0;background:none;padding:2px 4px;font-size:12.5px;color:var(--mute);border-radius:4px}
+.nb:hover{color:var(--vio)}
+.nb.has{color:var(--vio);font-weight:600}
+.card .note{margin:0 12px 10px 44px;padding:6px 8px;font-size:13px;background:color-mix(in srgb,var(--vio) 9%,transparent);border-radius:6px;white-space:pre-wrap;overflow-wrap:anywhere;max-height:5.4em;overflow:hidden}
+.card:hover{border-color:color-mix(in srgb,var(--vio) 55%,var(--line))}
+.card.done{background:color-mix(in srgb,var(--ecto) 14%,var(--bg));border-color:color-mix(in srgb,var(--ecto) 60%,transparent)}
+.card.done .box{background:var(--ecto);border-color:var(--ecto);color:var(--bg)}
+.card.done .ft .when{color:var(--ecto)}
+.card.shut{opacity:.55}
+.card.shut .chk{cursor:not-allowed}
+.card.shut .when{color:var(--acc)}
+dialog{border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);padding:18px;width:min(520px,92vw)}
+dialog::backdrop{background:rgb(0 0 0 / .5)}
+dialog h3{font:700 19px/1.2 Cinzel,Georgia,serif;margin:0 0 10px}
+dialog textarea{width:100%;min-height:9em;resize:vertical;font:inherit;font-size:15px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+dialog .acts{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}
+dialog .acts .sp{flex:1}
+dialog .pri{background:var(--vio);border-color:var(--vio);color:var(--bg);font-weight:600}
+.foot{font-size:13px;color:var(--mute);margin:14px 0 0}
+</style>
+</head>
+<body data-store="rs3-rotina-v1">
+<script src="/shared.js"></script>
+<header class="pad"><div class="in">
+  <div><h1>Rotina</h1><p>Marque o que já fez. Cada atividade volta a ficar pendente sozinha no reset do jogo.</p></div>
+  <div class="kpis" id="kpis"></div>
+</div></header>
+
+<main class="pad" id="main"></main>
+
+<dialog id="dlg" aria-labelledby="dlgt">
+  <form method="dialog">
+    <h3 id="dlgt">Anotação</h3>
+    <textarea id="dlgx" maxlength="2000" aria-labelledby="dlgt"></textarea>
+    <div class="acts">
+      <button type="button" id="dlgc">Apagar</button><span class="sp"></span>
+      <button value="cancel" formnovalidate>Cancelar</button>
+      <button value="ok" class="pri">Salvar</button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+const KEY='rs3-rotina-v1';
+// g: d = diário (00:00 UTC), w = semanal (quarta 00:00 UTC), m = mensal (dia 1º 00:00 UTC), s = shop run (semanal)
+// wiki: página da wiki; tip: lembrete fixo; nota: anotação inicial (o usuário pode trocar)
+const ACTS=[
+  {id:'nemi',g:'d',nome:'Nemi Forest',wiki:'Nemi Forest',tip:'45 de reputação de Mazcab por dia'},
+  {id:'menaphos',g:'d',nome:'Menaphos Rep',wiki:'Soul obelisk (Menaphos)',tip:'Soul obelisks: limite diário de interações',nota:'FC "Soulobby"'},
+  {id:'pop',g:'d',nome:'Player-owned port',wiki:'Player-owned port',tip:'Voyages, rerolls e salário do dia'},
+  {id:'roses',g:'d',nome:'Golden roses',wiki:"Het's Oasis",tip:'Rapid Growth nas flower bushes do Het’s Oasis'},
+  {id:'misc',g:'d',nome:'Managing Miscellania',wiki:'Managing Miscellania',tip:'Recursos acumulam; coffers e approval'},
+  {id:'pof',g:'d',nome:'PoF Run',wiki:'Player-owned farm',tip:'Compradores, coleta e breeding'},
+  {id:'farm',g:'d',nome:'Farming Run',wiki:'Farming'},
+  {id:'basecamp',g:'d',nome:'Base camp check',wiki:'Anachronia base camp',tip:'Recursos e workers (módulo Base camp)'},
+
+  {id:'penguins',g:'w',nome:'Penguin Hide and Seek',wiki:'Penguin Hide and Seek'},
+  {id:'herby',g:'w',nome:'Herby Werby',wiki:'Herby Werby',tip:'Limite de 100 pontos por semana'},
+  {id:'tog',g:'w',nome:'Tears of Guthix',wiki:'Tears of Guthix',tip:'Precisa de 1 quest point ou 100k XP desde a última vez'},
+  {id:'circus',g:'w',nome:'Circus',wiki:"Balthazar Beauregard's Big Top Bonanza",tip:'Muda de cidade toda semana'},
+  {id:'reaper',g:'w',nome:'Reaper Task',wiki:'Soul Reaper',tip:'Limite de 300 reaper points por semana'},
+  {id:'agoroth',g:'w',nome:'Agoroth',wiki:'Agoroth'},
+  {id:'familiar',g:'w',nome:'Familiarisation',wiki:'Familiarisation'},
+  {id:'fortrest',g:'w',nome:'Fort Forinthry Rest XP',wiki:'Town Hall (Fort Forinthry)',tip:'Trocar o rested XP com o Aster'},
+  {id:'meg',g:'w',nome:"Meg's questions",wiki:'Meg',tip:'No player-owned port'},
+  {id:'iaia',g:'w',nome:'Advance Time + Dream of Iaia',wiki:'Advance Time',tip:'3 casts por semana; recursos do base camp para as estações'},
+  {id:'lupe',g:'w',nome:'Lupe',wiki:'Lupe',tip:'Suprimentos grátis de Necromancy'},
+  {id:'thalmund',g:'w',nome:"Thalmund's Wares",wiki:"Thalmund's Wares",tip:'Só na quarta (UTC)',janela:3},
+
+  {id:'troll',g:'m',nome:'Troll Invasion',wiki:'Troll Invasion'},
+  {id:'statues',g:'m',nome:'God Statues',wiki:'God Statues'},
+  {id:'water',g:'m',nome:'Water filtration',wiki:'Water filtration system',tip:'Guarda até 40 itens'},
+  {id:'crystal',g:'m',nome:'Crystal tree',wiki:'Crystal tree (Farming)',tip:'Guarda até 30 blossoms'},
+  {id:'oyster',g:'m',nome:'Giant Oyster',wiki:'Giant Oyster'},
+  {id:'effigy',g:'m',nome:'Effigy Incubator',wiki:'Effigy Incubator'},
+
+  {id:'boots',g:'s',nome:'Insulated boots',wiki:'Insulated boots',tip:'Lojas de Slayer'},
+  {id:'arrowheads',g:'s',nome:'Broad arrowheads',wiki:'Broad arrowheads',tip:'Slayer masters e Bandit Duty Free'},
+  {id:'bloodweed',g:'s',nome:'Bloodweed seeds',wiki:'Bandit Duty Free',tip:'Bandit Duty Free'},
+  {id:'meat',g:'s',nome:'Raw meat packs',wiki:'Fresh Meat',tip:'Fresh Meat, em Oo’glog'},
+  {id:'runes',g:'s',nome:'Runes',wiki:'Magic shops',tip:'Magic Guild, Baba Yaga, Void Knights, Ali…'},
+  {id:'herbsec',g:'s',nome:'Vials of water + Herb sec',wiki:"Kagemeex's Herblore Shop",tip:'Kagemeex’s Herblore Shop'},
+];
+const GROUPS=[
+  {g:'d',nome:'Diário',reset:'todo dia'},
+  {g:'w',nome:'Semanal',reset:'toda quarta (UTC)'},
+  {g:'m',nome:'Mensal',reset:'todo dia 1º (UTC)'},
+  {g:'s',nome:'Shop runs',reset:'toda quarta (UTC)'},
+];
+const BYID=Object.fromEntries(ACTS.map(a=>[a.id,a]));
+
+// estado: done = id -> horário do clique (ms); notes = id -> texto
+let S;try{S=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){S=null}
+if(!S||typeof S!=='object'||Array.isArray(S))S={};
+const obj=v=>v&&typeof v==='object'&&!Array.isArray(v)?v:{};
+S.done=obj(S.done);S.notes=obj(S.notes);
+for(const k of Object.keys(S.done))if(!BYID[k]||typeof S.done[k]!=='number')delete S.done[k];
+for(const k of Object.keys(S.notes))if(typeof S.notes[k]!=='string')delete S.notes[k];
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+// ---- resets (tudo em UTC; a tela mostra no fuso do navegador)
+const DAY=864e5;
+const dayStart=t=>{const d=new Date(t);return Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate())};
+const weekStart=t=>{const d0=dayStart(t);return d0-((new Date(d0).getUTCDay()-3+7)%7)*DAY}; // última quarta 00:00
+const monthStart=t=>{const d=new Date(t);return Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),1)};
+const lastReset=(g,t)=>g==='d'?dayStart(t):g==='m'?monthStart(t):weekStart(t);
+const nextReset=(g,t)=>{if(g==='d')return dayStart(t)+DAY;if(g==='m'){const d=new Date(t);return Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,1)}return weekStart(t)+7*DAY};
+const isDone=(a,t)=>(S.done[a.id]||0)>=lastReset(a.g,t);
+// atividade com janela (ex.: Thalmund só na quarta): aberta quando o dia UTC é o da janela
+const isOpen=(a,t)=>a.janela==null||new Date(t).getUTCDay()===a.janela;
+const openAt=(a,t)=>{const d0=dayStart(t);return d0+((a.janela-new Date(d0).getUTCDay()+7)%7||7)*DAY};
+
+const left=ms=>{const m=Math.max(0,Math.ceil(ms/6e4)),d=Math.floor(m/1440),h=Math.floor(m%1440/60),mi=m%60;
+  return d?`${d}d ${h}h`:h?`${h}h ${String(mi).padStart(2,'0')}min`:`${mi}min`};
+const WD=['dom','seg','ter','qua','qui','sex','sáb'];
+const hm=t=>new Date(t).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+const when=(t,now)=>{const a=new Date(t),b=new Date(now);
+  if(a.toDateString()===b.toDateString())return 'hoje '+hm(t);
+  if(now-t<6*DAY)return WD[a.getDay()]+' '+hm(t);
+  return a.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})+' '+hm(t)};
+const nextLabel=(t,now)=>{const a=new Date(t),b=new Date(now);
+  const day=a.toDateString()===b.toDateString()?'hoje':(t-now<6*DAY?WD[a.getDay()]:a.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'}));
+  return day+' '+hm(t)};
+
+// ---- tela
+function render(){
+  const now=Date.now();
+  let kp='',html='';
+  for(const G of GROUPS){
+    const acts=ACTS.filter(a=>a.g===G.g),n=acts.filter(a=>isDone(a,now)).length,nx=nextReset(G.g,now);
+    kp+=`<div class="kpi${n===acts.length?' ok':''}"><b>${n}/${acts.length}</b><span>${G.nome}</span></div>`;
+    html+=`<section aria-labelledby="h-${G.g}"><div class="sh"><h2 id="h-${G.g}">${G.nome}</h2><span class="cnt">${n} de ${acts.length} feitas</span>
+      <span class="rs${nx-now<3*36e5?' soon':''}" title="Reseta ${G.reset}">Reseta em <b>${left(nx-now)}</b> (${nextLabel(nx,now)})</span><span class="sp"></span>
+      ${n?`<button type="button" data-clr="${G.g}">Desmarcar tudo</button>`:''}</div><div class="grid">`;
+    for(const a of acts){
+      const done=isDone(a,now),open=isOpen(a,now),note=S.notes[a.id]??a.nota??'';
+      const foot=done?'feito '+when(S.done[a.id],now):open?'':'abre em '+left(openAt(a,now)-now);
+      html+=`<div class="card${done?' done':''}${!done&&!open?' shut':''}">
+        <button type="button" class="chk" data-id="${a.id}" aria-pressed="${done}"${!done&&!open?' aria-disabled="true"':''}>
+          <span class="box" aria-hidden="true">✓</span>
+          <span><span class="nm">${esc(a.nome)}</span>${a.tip?`<span class="tip">${esc(a.tip)}</span>`:''}</span>
+        </button>
+        <div class="ft"><span class="when">${foot}</span>
+          <button type="button" class="nb${note?' has':''}" data-note="${a.id}" aria-label="Anotação de ${esc(a.nome)}">${note?'Editar nota':'+ nota'}</button>
+          ${wikiLink(a.wiki,'wiki')}</div>
+        ${note?`<div class="note">${esc(note)}</div>`:''}
+      </div>`;
+    }
+    html+='</div></section>';
+  }
+  html+='<p class="foot">Os resets seguem o horário do jogo (UTC): diário às 00:00, semanal na quarta às 00:00 e mensal no dia 1º às 00:00. Os horários acima estão no fuso deste navegador.</p>';
+  $('#kpis').innerHTML=kp;
+  const y=scrollY;$('#main').innerHTML=html;scrollTo(0,y);
+}
+
+$('#main').addEventListener('click',e=>{
+  const now=Date.now();
+  const c=e.target.closest('[data-id]');
+  if(c){const a=BYID[c.dataset.id];
+    if(isDone(a,now))delete S.done[a.id];
+    else if(isOpen(a,now))S.done[a.id]=now;
+    else return;
+    save();render();document.querySelector(`[data-id="${a.id}"]`)?.focus();return}
+  const k=e.target.closest('[data-clr]');
+  if(k){const g=k.dataset.clr;if(!confirm('Desmarcar todas as atividades de '+GROUPS.find(x=>x.g===g).nome.toLowerCase()+'?'))return;
+    for(const a of ACTS)if(a.g===g)delete S.done[a.id];save();render();return}
+  const nb=e.target.closest('[data-note]');
+  if(nb)openNote(nb.dataset.note);
+});
+
+// ---- anotações
+const dlg=$('#dlg');let noteId=null;
+function openNote(id){noteId=id;const a=BYID[id];
+  $('#dlgt').textContent='Anotação · '+a.nome;$('#dlgx').value=S.notes[id]??a.nota??'';dlg.returnValue='';dlg.showModal();$('#dlgx').focus()}
+function setNote(v){const a=BYID[noteId];v=v.trim();
+  if(v===(a.nota??''))delete S.notes[noteId];else S.notes[noteId]=v; // igual à inicial: volta a seguir a inicial
+  save();render();document.querySelector(`[data-note="${noteId}"]`)?.focus()}
+dlg.addEventListener('close',()=>{if(dlg.returnValue==='ok')setNote($('#dlgx').value)});
+$('#dlgc').addEventListener('click',()=>{S.notes[noteId]='';save();dlg.close();render();document.querySelector(`[data-note="${noteId}"]`)?.focus()});
+$('#dlgx').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();dlg.returnValue='ok';dlg.close()}});
+
+render();
+// a contagem anda e o reset desmarca sozinho; outra aba mexendo no estado também atualiza
+setInterval(()=>{if(!dlg.open)render()},30e3);
+addEventListener('storage',e=>{if(e.key===KEY){try{const n=JSON.parse(e.newValue||'{}');S.done=obj(n.done);S.notes=obj(n.notes)}catch(_){}render()}});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!dlg.open)render()});
+</script>
+</body>
