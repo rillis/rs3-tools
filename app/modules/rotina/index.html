@@ -45,6 +45,11 @@ button:focus-visible,textarea:focus-visible,a:focus-visible{outline:2px solid va
 .card .chk:focus-visible{outline:2px solid var(--vio);outline-offset:-2px}
 .box{width:22px;height:22px;border-radius:6px;border:2px solid var(--line);display:grid;place-items:center;margin-top:1px;color:transparent;font-weight:800;font-size:14px;line-height:1}
 .card .nm{font-weight:600;line-height:1.3}
+.inf{position:relative;display:inline-grid;place-items:center;width:16px;height:16px;margin-left:6px;vertical-align:1px;border:1.5px solid currentColor;border-radius:50%;font:700 10.5px/1 Georgia,serif;font-style:italic;color:var(--mute);cursor:help}
+.inf:hover,.inf.show{color:var(--vio)}
+.inf::after{content:'Requisitos: ' attr(data-tip);position:absolute;left:50%;top:calc(100% + 8px);width:var(--w,260px);transform:translateX(calc(-50% + var(--dx,0px)));z-index:5;padding:8px 10px;border-radius:8px;background:var(--band);border:1px solid #3a2a5c;color:#efe8ff;font:400 13px/1.45 Inter,system-ui,sans-serif;font-style:normal;text-align:left;box-shadow:0 6px 20px rgb(0 0 0 / .3);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .12s}
+.inf:hover::after,.inf.show::after{opacity:1;visibility:visible}
+.card:has(.inf:hover),.card:has(.inf.show){z-index:4}
 .card .tip{display:block;font-size:12.5px;color:var(--mute);font-weight:400;margin-top:2px}
 .card .ft{display:flex;align-items:center;gap:8px;padding:0 12px 9px 44px;font-size:12.5px;color:var(--mute);min-height:26px}
 .card .ft .when{flex:1;font-variant-numeric:tabular-nums}
@@ -140,8 +145,43 @@ const ACTS=[
   {id:'bloodweed',g:'s',nome:'Bloodweed seeds',wiki:'Bandit Duty Free',tip:'Bandit Duty Free'},
   {id:'meat',g:'s',nome:'Raw meat packs',wiki:'Fresh Meat',tip:'Fresh Meat, em Oo’glog'},
   {id:'runes',g:'s',nome:'Runes',wiki:'Magic shops',tip:'Magic Guild, Baba Yaga, Void Knights, Ali…'},
-  {id:'herbsec',g:'s',nome:'Vials of water + Herb sec',wiki:"Kagemeex's Herblore Shop",tip:'Kagemeex’s Herblore Shop'},
+  {id:'herbsec',g:'s',nome:'Vials of water + Herb sec',wiki:"Jatix's Herblore Shop",tip:'Jatix’s Herblore Shop, em Taverley'},
 ];
+// requisitos de cada atividade (wiki do RS3), mostrados no (i) ao lado do nome
+const REQ={
+  nemi:'Nenhum. Fica em Mazcab, que não tem requisito.',
+  menaphos:'Parte do quest The Jack of Spades (para entrar em Menaphos).',
+  pop:'Nenhum para entrar. Mandar navios pede o tutorial do port; os visitantes especiais pedem 90 na skill de cada um.',
+  roses:'Rapid Growth: quest The Light Within e 88 Magic. Flower bushes do Het’s Oasis: 30 Farming (as melhores, 50, 70 e 90).',
+  misc:'Quest Throne of Miscellania. Royal Trouble aumenta o rendimento.',
+  pof:'17 Farming e 20 Construction, mais o tutorial com a Granny Potterington.',
+  farm:'Nenhum.',
+  basecamp:'Nenhum para chegar em Anachronia (navio The Stormbreaker, na Dig Site). Precisa do tutorial do base camp.',
+  penguins:'Nenhum. Os quests dos pinguins (Cold War e seguintes) dão mais pontos.',
+  herby:'Acesso a Anachronia. O atalho pede 50 ou 70 Agility, mas não é obrigatório.',
+  tog:'Quest Tears of Guthix, mais 1 quest point ou 100k XP desde a última vez.',
+  circus:'Nenhum. The Firemaker’s Curse e Some Like It Cold liberam mais eventos.',
+  reaper:'45 Slayer e combat 50.',
+  agoroth:'Quest A Shadow over Ashdale.',
+  familiar:'Nenhum.',
+  fortrest:'Town Hall do Fort Forinthry: tier 1 com 10 Construction, tier 2 com 45, tier 3 com 80 (guarda 500, 1.000 ou 1.500).',
+  meg:'Nenhum, só ter o player-owned port.',
+  iaia:'Advance Time: 93 Magic (aceita boost). Dream of Iaia: quest Extinction e 75 na skill de cada estação (sem boost).',
+  lupe:'Um Underworld Grimoire (Easy Underworld achievements). Grimoires maiores dão mais itens.',
+  thalmund:'Quest Kili Row.',
+  troll:'Nenhum.',
+  statues:'60 achievements, ou o quest Let Them Eat Pie, ou o modo tutorial desligado. A estátua de Prifddinas pede 75 Construction.',
+  water:'20 Construction para construir no Het’s Oasis.',
+  crystal:'94 Farming (sem boost) para plantar em Prifddinas.',
+  oyster:'Quest Beneath Cursed Tides.',
+  effigy:'Quest Sins of the Father e 85 em Invention, Crafting, Runecrafting ou Smithing.',
+  boots:'Lojas de Slayer. Para usar as botas, 37 Slayer.',
+  arrowheads:'Slayer masters: quest Smoking Kills. Bandit Duty Free: não precisa. Fletchar pede 300 slayer points e 52 Fletching.',
+  bloodweed:'Bandit Duty Free: estar skulled (PvP ligado com a Vala, no Wilderness).',
+  meat:'Quest As a First Resort (Oo’glog).',
+  runes:'Magic Guild: 66 Magic. Baba Yaga: quest Lunar Diplomacy. Ali, Void Knights e as outras: nenhum.',
+  herbsec:'Nenhum.',
+};
 const GROUPS=[
   {g:'d',nome:'Diário',reset:'todo dia'},
   {g:'w',nome:'Semanal',reset:'toda quarta (UTC)'},
@@ -206,7 +246,7 @@ function render(){
         <button type="button" class="lk" data-lock="${a.id}" aria-pressed="${lock}" aria-label="${lock?'Desbloquear':'Bloquear'} ${esc(a.nome)}" title="${lock?'Bloqueada: clique para liberar':'Ainda não liberou no jogo? Clique para bloquear'}">${lock?LOCK:UNLOCK}</button>
         <button type="button" class="chk" data-id="${a.id}" aria-pressed="${done}"${lock||!done&&!open?' aria-disabled="true"':''}>
           <span class="box" aria-hidden="true">✓</span>
-          <span><span class="nm">${esc(a.nome)}</span>${a.tip?`<span class="tip">${esc(a.tip)}</span>`:''}</span>
+          <span><span class="nm">${esc(a.nome)}</span>${REQ[a.id]?`<span class="inf" data-inf="${a.id}" role="img" aria-label="Requisitos: ${esc(REQ[a.id])}" data-tip="${esc(REQ[a.id])}">i</span>`:''}${a.tip?`<span class="tip">${esc(a.tip)}</span>`:''}</span>
         </button>
         <div class="ft"><span class="when">${foot}</span>
           <button type="button" class="nb${note?' has':''}" data-note="${a.id}" aria-label="Anotação de ${esc(a.nome)}">${note?'Editar nota':'+ nota'}</button>
@@ -223,6 +263,8 @@ function render(){
 
 $('#main').addEventListener('click',e=>{
   const now=Date.now();
+  const inf=e.target.closest('[data-inf]');
+  if(inf){const on=!inf.classList.contains('show');document.querySelectorAll('.inf.show').forEach(x=>x.classList.remove('show'));placeTip(inf);inf.classList.toggle('show',on);return}
   const l=e.target.closest('[data-lock]');
   if(l){const id=l.dataset.lock;
     if(S.locked[id])delete S.locked[id];else{S.locked[id]=true;delete S.done[id]}
@@ -252,6 +294,11 @@ dlg.addEventListener('close',()=>{if(dlg.returnValue==='ok')setNote($('#dlgx').v
 $('#dlgc').addEventListener('click',()=>{S.notes[noteId]='';save();dlg.close();render();document.querySelector(`[data-note="${noteId}"]`)?.focus()});
 $('#dlgx').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();dlg.returnValue='ok';dlg.close()}});
 
+// mantém o balão do (i) dentro da tela
+function placeTip(el){const w=Math.min(260,innerWidth-24),r=el.getBoundingClientRect(),x=r.left+r.width/2-w/2;
+  el.style.setProperty('--w',w+'px');el.style.setProperty('--dx',(Math.max(0,12-x)+Math.min(0,innerWidth-12-(x+w)))+'px')}
+$('#main').addEventListener('mouseover',e=>{const i=e.target.closest('[data-inf]');if(i)placeTip(i)});
+document.addEventListener('click',e=>{if(!e.target.closest('[data-inf]'))document.querySelectorAll('.inf.show').forEach(x=>x.classList.remove('show'))});
 render();
 // a contagem anda e o reset desmarca sozinho; outra aba mexendo no estado também atualiza
 setInterval(()=>{if(!dlg.open)render()},30e3);
