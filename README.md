@@ -42,6 +42,7 @@ Painel das atividades repetíveis, separadas em Diário, Semanal, Mensal e Shop 
 - diário às 00:00 UTC, semanal na quarta às 00:00 UTC e mensal no dia 1º às 00:00 UTC; as shop runs seguem o reset semanal;
 - cada grupo mostra quantas já foram feitas, quanto falta para o próximo reset (no fuso do navegador) e um botão para desmarcar tudo;
 - o Thalmund's Wares só pode ser marcado na quarta (UTC); no resto da semana fica apagado com a contagem até abrir;
+- o cadeado no canto do card marca uma atividade que você ainda não liberou no jogo: ela fica apagada, não pode ser marcada e sai da contagem do grupo;
 - cada atividade tem uma anotação livre, editada num modal, e um link para a página da wiki.
 
 A lista de atividades fica no começo do script de `app/modules/rotina/index.html` (`ACTS`).

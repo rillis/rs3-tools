@@ -61,6 +61,15 @@ button:focus-visible,textarea:focus-visible,a:focus-visible{outline:2px solid va
 .card.shut{opacity:.55}
 .card.shut .chk{cursor:not-allowed}
 .card.shut .when{color:var(--acc)}
+.card .chk{padding-right:40px}
+.lk{position:absolute;top:6px;right:6px;width:30px;height:30px;padding:0;border:0;border-radius:6px;background:none;display:grid;place-items:center;color:var(--mute);opacity:.35;cursor:pointer}
+.lk svg{width:16px;height:16px}
+.card:hover .lk,.lk:focus-visible{opacity:.8}
+.lk:hover{color:var(--vio);opacity:1}
+.card.locked{opacity:.45;background:transparent;border-style:dashed}
+.card.locked .chk{cursor:not-allowed}
+.card.locked .lk{opacity:1;color:var(--ink)}
+.card.locked:hover{opacity:.7}
 dialog{border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);padding:18px;width:min(520px,92vw)}
 dialog::backdrop{background:rgb(0 0 0 / .5)}
 dialog h3{font:700 19px/1.2 Cinzel,Georgia,serif;margin:0 0 10px}
@@ -145,9 +154,10 @@ const BYID=Object.fromEntries(ACTS.map(a=>[a.id,a]));
 let S;try{S=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){S=null}
 if(!S||typeof S!=='object'||Array.isArray(S))S={};
 const obj=v=>v&&typeof v==='object'&&!Array.isArray(v)?v:{};
-S.done=obj(S.done);S.notes=obj(S.notes);
+S.done=obj(S.done);S.notes=obj(S.notes);S.locked=obj(S.locked);
 for(const k of Object.keys(S.done))if(!BYID[k]||typeof S.done[k]!=='number')delete S.done[k];
 for(const k of Object.keys(S.notes))if(typeof S.notes[k]!=='string')delete S.notes[k];
+for(const k of Object.keys(S.locked))if(!BYID[k]||S.locked[k]!==true)delete S.locked[k];
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -159,11 +169,14 @@ const weekStart=t=>{const d0=dayStart(t);return d0-((new Date(d0).getUTCDay()-3+
 const monthStart=t=>{const d=new Date(t);return Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),1)};
 const lastReset=(g,t)=>g==='d'?dayStart(t):g==='m'?monthStart(t):weekStart(t);
 const nextReset=(g,t)=>{if(g==='d')return dayStart(t)+DAY;if(g==='m'){const d=new Date(t);return Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,1)}return weekStart(t)+7*DAY};
-const isDone=(a,t)=>(S.done[a.id]||0)>=lastReset(a.g,t);
+const isLocked=a=>S.locked[a.id]===true; // ainda não liberado no jogo: fica apagado e fora da contagem
+const isDone=(a,t)=>!isLocked(a)&&(S.done[a.id]||0)>=lastReset(a.g,t);
 // atividade com janela (ex.: Thalmund só na quarta): aberta quando o dia UTC é o da janela
 const isOpen=(a,t)=>a.janela==null||new Date(t).getUTCDay()===a.janela;
 const openAt=(a,t)=>{const d0=dayStart(t);return d0+((a.janela-new Date(d0).getUTCDay()+7)%7||7)*DAY};
 
+const LOCK='<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg>';
+const UNLOCK='<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 4.9-.7"/></svg>';
 const left=ms=>{const m=Math.max(0,Math.ceil(ms/6e4)),d=Math.floor(m/1440),h=Math.floor(m%1440/60),mi=m%60;
   return d?`${d}d ${h}h`:h?`${h}h ${String(mi).padStart(2,'0')}min`:`${mi}min`};
 const WD=['dom','seg','ter','qua','qui','sex','sáb'];
@@ -181,16 +194,17 @@ function render(){
   const now=Date.now();
   let kp='',html='';
   for(const G of GROUPS){
-    const acts=ACTS.filter(a=>a.g===G.g),n=acts.filter(a=>isDone(a,now)).length,nx=nextReset(G.g,now);
-    kp+=`<div class="kpi${n===acts.length?' ok':''}"><b>${n}/${acts.length}</b><span>${G.nome}</span></div>`;
-    html+=`<section aria-labelledby="h-${G.g}"><div class="sh"><h2 id="h-${G.g}">${G.nome}</h2><span class="cnt">${n} de ${acts.length} feitas</span>
+    const all=ACTS.filter(a=>a.g===G.g),acts=all.filter(a=>!isLocked(a)),nl=all.length-acts.length,n=acts.filter(a=>isDone(a,now)).length,nx=nextReset(G.g,now);
+    kp+=`<div class="kpi${acts.length&&n===acts.length?' ok':''}"><b>${n}/${acts.length}</b><span>${G.nome}</span></div>`;
+    html+=`<section aria-labelledby="h-${G.g}"><div class="sh"><h2 id="h-${G.g}">${G.nome}</h2><span class="cnt">${n} de ${acts.length} feitas${nl?` · ${nl} bloqueada${nl>1?'s':''}`:''}</span>
       <span class="rs${nx-now<3*36e5?' soon':''}" title="Reseta ${G.reset}">Reseta em <b>${left(nx-now)}</b> (${nextLabel(nx,now)})</span><span class="sp"></span>
       ${n?`<button type="button" data-clr="${G.g}">Desmarcar tudo</button>`:''}</div><div class="grid">`;
-    for(const a of acts){
-      const done=isDone(a,now),open=isOpen(a,now),note=S.notes[a.id]??a.nota??'';
-      const foot=done?'feito '+when(S.done[a.id],now):open?'':'abre em '+left(openAt(a,now)-now);
-      html+=`<div class="card${done?' done':''}${!done&&!open?' shut':''}">
-        <button type="button" class="chk" data-id="${a.id}" aria-pressed="${done}"${!done&&!open?' aria-disabled="true"':''}>
+    for(const a of all){
+      const lock=isLocked(a),done=isDone(a,now),open=isOpen(a,now),note=S.notes[a.id]??a.nota??'';
+      const foot=lock?'bloqueada':done?'feito '+when(S.done[a.id],now):open?'':'abre em '+left(openAt(a,now)-now);
+      html+=`<div class="card${done?' done':''}${lock?' locked':!done&&!open?' shut':''}">
+        <button type="button" class="lk" data-lock="${a.id}" aria-pressed="${lock}" aria-label="${lock?'Desbloquear':'Bloquear'} ${esc(a.nome)}" title="${lock?'Bloqueada: clique para liberar':'Ainda não liberou no jogo? Clique para bloquear'}">${lock?LOCK:UNLOCK}</button>
+        <button type="button" class="chk" data-id="${a.id}" aria-pressed="${done}"${lock||!done&&!open?' aria-disabled="true"':''}>
           <span class="box" aria-hidden="true">✓</span>
           <span><span class="nm">${esc(a.nome)}</span>${a.tip?`<span class="tip">${esc(a.tip)}</span>`:''}</span>
         </button>
@@ -209,8 +223,13 @@ function render(){
 
 $('#main').addEventListener('click',e=>{
   const now=Date.now();
+  const l=e.target.closest('[data-lock]');
+  if(l){const id=l.dataset.lock;
+    if(S.locked[id])delete S.locked[id];else{S.locked[id]=true;delete S.done[id]}
+    save();render();document.querySelector(`[data-lock="${id}"]`)?.focus();return}
   const c=e.target.closest('[data-id]');
   if(c){const a=BYID[c.dataset.id];
+    if(isLocked(a))return;
     if(isDone(a,now))delete S.done[a.id];
     else if(isOpen(a,now))S.done[a.id]=now;
     else return;
@@ -236,7 +255,7 @@ $('#dlgx').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.meta
 render();
 // a contagem anda e o reset desmarca sozinho; outra aba mexendo no estado também atualiza
 setInterval(()=>{if(!dlg.open)render()},30e3);
-addEventListener('storage',e=>{if(e.key===KEY){try{const n=JSON.parse(e.newValue||'{}');S.done=obj(n.done);S.notes=obj(n.notes)}catch(_){}render()}});
+addEventListener('storage',e=>{if(e.key===KEY){try{const n=JSON.parse(e.newValue||'{}');S.done=obj(n.done);S.notes=obj(n.notes);S.locked=obj(n.locked)}catch(_){}render()}});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!dlg.open)render()});
 </script>
 </body>
