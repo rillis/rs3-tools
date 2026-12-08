@@ -140,7 +140,8 @@ input.ip{width:7em;padding:4px 6px;font-size:14px}
 
 <script>
 // ---- dados das skills. Cada skill: itens (nome no GE, nome em pt, id do GE, nível, XP por item; ge:false = fora do GE, com img: imagem da wiki),
-// ini: XP no nível exigido para o método Estimativa (o XP sobe est.k do valor base por nível de skill),
+// ini: XP medido no nível exigido, para o método Estimativa (o XP sobe est.k do valor base por nível de skill);
+// tab: sem medição, valor da tabela da wiki (ver est.desloc),
 // opções de equipamento (bônus em %) e a página da wiki de onde vieram os números.
 // Firemaking (bonfire): Module:Skill calc/Firemaking/data, método Bonfire.
 const SKILLS={
@@ -148,28 +149,30 @@ const SKILLS={
     equip:[['0','Nenhum'],['2','Flame gloves ou Ring of fire (+2%)'],['5','Flame gloves e Ring of fire (+5%)']],
     // Estimativa: XP(nível) = ini × (1 + k×nível) / (1 + k×nível exigido). k sai da fórmula do Maple medida por jogadores
     // (135 no 45 até 175 no 99) e bate com Yew (220 no 60, ~260 no 99) e com Logs (~46 no começo, ~50 no 14).
-    // ini: Maple, Yew e Logs medidos; os outros da coluna "Bonfire (1 player)" da página Bonfire da wiki.
-    est:{k:0.0073,pagina:'Bonfire'},
+    // ini medido: Logs (~46 no começo, ~50 no 14), Willow (~105 no 35), Maple e Yew. Os outros usam a coluna "Bonfire (1 player)"
+    // da página Bonfire da wiki, que nos troncos medidos ficou acima do valor no nível exigido (como se fosse medida 0 a 14 níveis
+    // depois): desloc = 5 trata o valor da tabela como medido 5 níveis acima do exigido.
+    est:{k:0.0073,desloc:5,pagina:'Bonfire'},
     itens:[
       {n:'Logs',pt:'Lenha',id:1511,lv:1,xp:50,ini:45.7},
       {n:'Achey tree logs',pt:'Lenha de árvore dolorosa',id:2862,lv:1,xp:50,ini:45.7},
-      {n:'Oak logs',pt:'Lenha de carvalho',id:1521,lv:15,xp:85,ini:85},
-      {n:'Willow logs',pt:'Lenha de salgueiro',id:1519,lv:30,xp:105,ini:105},
-      {n:'Teak logs',pt:'Lenha de teca',id:6333,lv:35,xp:120,ini:120},
-      {n:'Arctic pine logs',pt:'Lenha de pinheiro do ártico',id:10810,lv:42,xp:130,ini:130},
+      {n:'Oak logs',pt:'Lenha de carvalho',id:1521,lv:15,xp:85,tab:85},
+      {n:'Willow logs',pt:'Lenha de salgueiro',id:1519,lv:30,xp:105,ini:101.9},
+      {n:'Teak logs',pt:'Lenha de teca',id:6333,lv:35,xp:120,tab:120},
+      {n:'Arctic pine logs',pt:'Lenha de pinheiro do ártico',id:10810,lv:42,xp:130,tab:130},
       {n:'Maple logs',pt:'Lenha de bordo',id:1517,lv:45,xp:165,ini:135},
-      {n:'Acadia logs',pt:'Lenha de acádia',id:40285,lv:47,xp:180,ini:167.6},
-      {n:'Mahogany logs',pt:'Lenha de mogno',id:6332,lv:50,xp:180,ini:180},
-      {n:'Eucalyptus logs',pt:'Lenha de eucalipto',id:12581,lv:58,xp:195,ini:195},
+      {n:'Acadia logs',pt:'Lenha de acádia',id:40285,lv:47,xp:180,tab:167.6},
+      {n:'Mahogany logs',pt:'Lenha de mogno',id:6332,lv:50,xp:180,tab:180},
+      {n:'Eucalyptus logs',pt:'Lenha de eucalipto',id:12581,lv:58,xp:195,tab:195},
       {n:'Yew logs',pt:'Lenha de teixo',id:1515,lv:60,xp:260,ini:220},
-      {n:'Magic logs',pt:'Lenha mágica',id:1513,lv:75,xp:309.5,ini:309.5},
-      {n:'Corrupted magic logs',pt:'Lenha mágica corrompida',id:40338,lv:75,xp:321.9,ini:335.2},
-      {n:'Blisterwood logs',pt:'',id:null,img:'img/blisterwood-logs.png',lv:76,xp:309.5,ini:309.5,ge:false},
-      {n:'Cursed magic logs',pt:'',id:null,img:'img/cursed-magic-logs.png',lv:82,xp:309.5,ini:309.5,ge:false},
-      {n:'Curly root',pt:'',id:null,img:'img/curly-root.png',lv:83,xp:378.7,ini:378.7,ge:false},
-      {n:'Elder logs',pt:'Lenha antiga',id:29556,lv:90,xp:449,ini:449},
-      {n:'Driftwood',pt:'',id:null,img:'img/driftwood.png',lv:92,xp:454,ini:563.5,ge:false},
-      {n:'Eternal magic logs',pt:'Lenha Mágica Eterna',id:58250,lv:100,xp:553,ini:553},
+      {n:'Magic logs',pt:'Lenha mágica',id:1513,lv:75,xp:309.5,tab:309.5},
+      {n:'Corrupted magic logs',pt:'Lenha mágica corrompida',id:40338,lv:75,xp:321.9,tab:335.2},
+      {n:'Blisterwood logs',pt:'',id:null,img:'img/blisterwood-logs.png',lv:76,xp:309.5,tab:309.5,ge:false},
+      {n:'Cursed magic logs',pt:'',id:null,img:'img/cursed-magic-logs.png',lv:82,xp:309.5,tab:309.5,ge:false},
+      {n:'Curly root',pt:'',id:null,img:'img/curly-root.png',lv:83,xp:378.7,tab:378.7,ge:false},
+      {n:'Elder logs',pt:'Lenha antiga',id:29556,lv:90,xp:449,tab:449},
+      {n:'Driftwood',pt:'',id:null,img:'img/driftwood.png',lv:92,xp:454,tab:563.5,ge:false},
+      {n:'Eternal magic logs',pt:'Lenha Mágica Eterna',id:58250,lv:100,xp:553,tab:553},
     ]},
 };
 for(const k in SKILLS)for(const it of SKILLS[k].itens)it.ge=it.ge!==false;
@@ -217,7 +220,8 @@ const BYN=()=>Object.fromEntries(SK().itens.map(i=>[i.n,i]));
 const priceOf=it=>S.iron?(S.ip[it.n]||0):it.ge&&PR[it.n]>0?PR[it.n]:null;
 // XP de um item no nível L (sem boosts), conforme o método escolhido
 const useEst=()=>ST().xpm==='est'&&!!SK().est;
-const xpOf=(it,L)=>{if(!useEst()||it.ini==null)return it.xp;const k=SK().est.k;return it.ini*(1+k*L)/(1+k*it.lv)};
+const xpOf=(it,L)=>{const e=SK().est;if(!useEst()||(it.ini==null&&it.tab==null))return it.xp;const k=e.k;
+  const ini=it.ini??it.tab*(1+k*it.lv)/(1+k*(it.lv+e.desloc));return ini*(1+k*L)/(1+k*it.lv)};
 const boostPct=()=>{const st=ST();return (st.avatar+st.outfit+st.custom)/100};
 
 // ---- escadinha
