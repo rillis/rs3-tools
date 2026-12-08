@@ -48,6 +48,19 @@ Painel das atividades repetíveis, separadas em Diário, Semanal, Mensal e Shop 
 
 A lista de atividades fica no começo do script de `app/modules/rotina/index.html` (`ACTS`).
 
+### Calculadoras
+
+Calculadoras de skills, uma por aba (por enquanto, Firemaking com bonfire). Em vez de um item só do nível atual até a meta, monta uma escadinha de passos: do 10 ao 15 com tal tronco, do 15 ao 35 com outro, e assim por diante.
+
+- Nick com o botão Sincronizar (puxa o XP atual da skill dos hiscores), XP e nível atuais, XP e nível da meta. Preencher o XP acerta o nível, e preencher o nível usa o XP do começo dele.
+- A escolha automática de cada passo pode ser a mais barata (menor gp por XP, pelo preço do GE) ou a de mais XP por item. Um passo novo começa quando libera um item que muda essa escolha.
+- Em cada passo dá para trocar o item ou o nível em que ele termina. Os passos anteriores ficam fixos e os seguintes se refazem a partir dali. "Refazer automático" desfaz as escolhas.
+- Boosts: avatar do clan, equipamento da skill (em Firemaking, Flame gloves e Ring of fire), outros boosts em % e bonus XP guardado (dobra o que você ganha até acabar).
+- O total junta a quantidade e o custo de cada item, e "Mandar para o Checklist" soma esses itens no Checklist do mesmo navegador.
+- Itens fora do GE (Blisterwood, Curly root, Driftwood...) não entram na escolha automática, só à mão.
+
+O XP de cada item vem dos dados da calculadora da wiki (`Module:Skill calc/<Skill>/data`). Skill nova entra como mais uma entrada em `SKILLS`, no começo do script de `app/modules/calculadoras/index.html`.
+
 ## Como funciona
 
 - `app/server.py`: servidor em Python puro (sem dependências). Entrega as páginas, consulta os hiscores (até `HISCORE_LIMIT` consultas por minuto por IP, padrão 10, com cache de 1 minuto por nick) e guarda os preços de todos os itens do GE (com id e nome em português) em `data/prices.json`. Os ícones oficiais dos itens são baixados na primeira vez que alguém pede e ficam em `data/icons/`. Os preços só são atualizados pelo botão "Atualizar preços" (no máximo uma vez a cada `PRICE_COOLDOWN` segundos, padrão 180), ou uma vez ao subir o servidor se ainda não houver cache.

@@ -1,0 +1,341 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Calculadoras · RS3 Utilitários</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="stylesheet" href="/shared.css">
+<style>
+/* VOICE planning a grind: from where I am to the goal, one stretch at a time
+   PICTURE a staircase of steps, each with its own log and how many
+   COLOUR same night-violet as the other modules; ecto green = the step chosen by hand, candle orange = warnings
+   LAYOUT form on the left (nick, current, goal, boosts), the ladder and the totals on the right */
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;margin:0}
+.pad{padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px))}
+header{background:var(--band);color:#efe8ff;padding-bottom:22px}
+header .in{max-width:1320px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px 40px;align-items:end}
+@media(max-width:900px){header .in{grid-template-columns:minmax(0,1fr)}}
+h1{font:700 clamp(30px,4vw,44px)/1.05 Cinzel,Georgia,serif;margin:0}
+header p{margin:6px 0 0;color:#c9bde6;max-width:60ch}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(7.5em,1fr));gap:10px 22px}
+.kpi b{display:block;font:700 clamp(20px,2.4vw,28px)/1.1 Cinzel,Georgia,serif;color:#fff;white-space:nowrap}
+.kpi span{font-size:13px;color:#b9abd9}
+main{max-width:1320px;margin:0 auto;padding-block:18px 40px}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px;border-bottom:1px solid var(--line)}
+.tabs button{all:unset;cursor:pointer;padding:8px 14px;border-bottom:2px solid transparent;margin-bottom:-1px;color:var(--mute);font-weight:600}
+.tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--vio)}
+.tabs button:hover{color:var(--ink)}
+.tabs button:focus-visible{outline:2px solid var(--vio);outline-offset:1px}
+.tabs small{font-weight:400;color:var(--mute);margin-left:6px}
+.top{display:grid;grid-template-columns:minmax(0,360px) minmax(0,1fr);gap:24px;align-items:start}
+@media(max-width:900px){.top{grid-template-columns:minmax(0,1fr)}}
+section{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px}
+section+section{margin-top:16px}
+h2{font:700 20px/1.2 Cinzel,Georgia,serif;margin:0}
+.sh{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 14px;margin-bottom:12px}
+.sh .sp{flex:1}
+.sh .mute{font-size:13px;color:var(--mute)}
+.set{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px}
+.set .full{grid-column:1/-1}
+.set hr{grid-column:1/-1;border:0;border-top:1px solid var(--line);margin:4px 0}
+.hs{display:flex;gap:8px;align-items:flex-end}
+.hs label{flex:1}
+.note{font-size:13px;color:var(--mute);margin:0}
+label{display:flex;flex-direction:column;gap:3px;font-size:13px;color:var(--mute);font-weight:500}
+input,select,button{font:inherit;font-size:15px;color:var(--ink)}
+input[type=text],input[type=number],select{background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:7px 8px;width:100%}
+input.n{text-align:right;font-variant-numeric:tabular-nums}
+button{font-size:14px;background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:7px 12px;cursor:pointer}
+button:hover{border-color:var(--vio)}
+button:disabled{opacity:.6;cursor:default}
+input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid var(--vio);outline-offset:1px}
+.tw{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap;vertical-align:middle}
+th{font-size:13px;color:var(--mute);font-weight:600}
+th.l,td.l{text-align:left}
+td{font-variant-numeric:tabular-nums}
+tfoot td{font-weight:700;border-bottom:0}
+.lv{display:flex;align-items:center;gap:6px;justify-content:flex-start}
+.lv input{width:4.2em;padding:4px 6px;font-size:14px;text-align:right}
+.lv .a{color:var(--mute)}
+.it{display:flex;align-items:center;gap:8px}
+.it img,.it .ph{width:28px;height:28px;flex:none;object-fit:contain;image-rendering:auto}
+.it .ph{display:inline-block;border-radius:6px;background:color-mix(in srgb,var(--line) 60%,transparent)}
+.it select{width:auto;max-width:15em;padding:4px 6px;font-size:14px;font-weight:600}
+.it small{display:block;color:var(--mute);font-size:12px;font-weight:400}
+tr.pin td{background:color-mix(in srgb,var(--ecto) 10%,transparent)}
+.tag{display:inline-block;font-size:11.5px;font-weight:600;border-radius:5px;padding:1px 6px;color:var(--mute);border:1px solid var(--line)}
+tr.pin .tag{color:var(--ecto);border-color:color-mix(in srgb,var(--ecto) 55%,transparent)}
+.warn{color:var(--acc)}
+.bad{color:var(--bad)}
+.empty{color:var(--mute);margin:0;padding:8px 0}
+.acts{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+.acts .msg{font-size:13px;color:var(--mute)}
+.acts .msg a{color:var(--vio)}
+</style>
+</head>
+<body data-store="rs3-calculadoras-v1">
+<script src="/shared.js"></script>
+<header class="pad"><div class="in">
+  <div><h1>Calculadoras</h1><p>Do nível atual até a meta em escadinha: em cada trecho, o que usar e quanto. Mude o item ou o nível de um passo e os passos seguintes se refazem.</p></div>
+  <div class="kpis" id="kpis"></div>
+</div></header>
+
+<main class="pad">
+<div class="tabs" role="tablist" id="tabs"></div>
+<div class="top">
+  <section>
+    <div class="sh"><h2>Personagem</h2></div>
+    <div class="set" id="set">
+      <div class="hs full"><label>Nick no RS3<input type="text" id="rsn" maxlength="12" autocomplete="off" spellcheck="false" placeholder="seu nick"></label><button type="button" id="hsync">Sincronizar</button></div>
+      <p class="note full" id="hsnote"></p>
+      <label>XP atual<input type="text" class="n" id="cxp" inputmode="numeric" autocomplete="off"></label>
+      <label>Nível atual<input type="number" class="n" id="clv" min="1" max="120"></label>
+      <label>XP da meta<input type="text" class="n" id="gxp" inputmode="numeric" autocomplete="off"></label>
+      <label>Nível da meta<input type="number" class="n" id="glv" min="1" max="120"></label>
+      <hr>
+      <label class="full">Escolha automática do passo<select id="crit"><option value="barato">Mais barato (menor gp por XP)</option><option value="rapido">Mais XP por item</option></select></label>
+      <label>Avatar do clan<select id="avatar"><option value="0">Nenhum</option><option value="3">+3%</option><option value="4">+4%</option><option value="5">+5%</option><option value="6">+6%</option></select></label>
+      <label id="outfitL">Equipamento<select id="outfit"></select></label>
+      <label>Outros boosts (%)<input type="number" class="n" id="custom" min="0" max="1600"></label>
+      <label>Bonus XP guardado<input type="text" class="n" id="bxp" inputmode="numeric" autocomplete="off" placeholder="0"></label>
+      <p class="note full" id="calcnote"></p>
+    </div>
+  </section>
+  <div>
+    <section>
+      <div class="sh"><h2>Escadinha</h2><span class="mute" id="ladsub"></span><span class="sp"></span><button type="button" id="reauto" hidden>Refazer automático</button></div>
+      <div id="ladder"></div>
+    </section>
+    <section>
+      <div class="sh"><h2>Total</h2><span class="mute" id="psub"></span><span class="sp"></span><button type="button" id="prefresh">Atualizar preços</button></div>
+      <div id="tot"></div>
+      <div class="acts"><button type="button" id="tochk">Mandar para o Checklist</button><span class="msg" id="chkmsg"></span></div>
+    </section>
+  </div>
+</div>
+</main>
+
+<script>
+// ---- dados das skills. Cada skill: itens (nome no GE, nome em pt, id do GE, nível, XP por item; ge:false = fora do GE),
+// opções de equipamento (bônus em %) e a página da wiki de onde vieram os números.
+// Firemaking (bonfire): Module:Skill calc/Firemaking/data, método Bonfire.
+const SKILLS={
+  firemaking:{nome:'Firemaking',metodo:'Bonfire',hs:'Firemaking',calc:'Calculator:Firemaking',un:'troncos',item:'Tronco',
+    equip:[['0','Nenhum'],['2','Flame gloves ou Ring of fire (+2%)'],['5','Flame gloves e Ring of fire (+5%)']],
+    itens:[
+      {n:'Logs',pt:'Lenha',id:1511,lv:1,xp:50},
+      {n:'Achey tree logs',pt:'Lenha de árvore dolorosa',id:2862,lv:1,xp:50},
+      {n:'Oak logs',pt:'Lenha de carvalho',id:1521,lv:15,xp:85},
+      {n:'Willow logs',pt:'Lenha de salgueiro',id:1519,lv:30,xp:105},
+      {n:'Teak logs',pt:'Lenha de teca',id:6333,lv:35,xp:120},
+      {n:'Arctic pine logs',pt:'Lenha de pinheiro do ártico',id:10810,lv:42,xp:130},
+      {n:'Maple logs',pt:'Lenha de bordo',id:1517,lv:45,xp:165},
+      {n:'Acadia logs',pt:'Lenha de acádia',id:40285,lv:47,xp:180},
+      {n:'Mahogany logs',pt:'Lenha de mogno',id:6332,lv:50,xp:180},
+      {n:'Eucalyptus logs',pt:'Lenha de eucalipto',id:12581,lv:58,xp:195},
+      {n:'Yew logs',pt:'Lenha de teixo',id:1515,lv:60,xp:260},
+      {n:'Magic logs',pt:'Lenha mágica',id:1513,lv:75,xp:309.5},
+      {n:'Corrupted magic logs',pt:'Lenha mágica corrompida',id:40338,lv:75,xp:321.9},
+      {n:'Blisterwood logs',pt:'',id:null,lv:76,xp:309.5,ge:false},
+      {n:'Cursed magic logs',pt:'',id:null,lv:82,xp:309.5,ge:false},
+      {n:'Curly root',pt:'',id:null,lv:83,xp:378.7,ge:false},
+      {n:'Elder logs',pt:'Lenha antiga',id:29556,lv:90,xp:449},
+      {n:'Driftwood',pt:'',id:null,lv:92,xp:454,ge:false},
+      {n:'Eternal magic logs',pt:'Lenha Mágica Eterna',id:58250,lv:100,xp:553},
+    ]},
+};
+for(const k in SKILLS)for(const it of SKILLS[k].itens)it.ge=it.ge!==false;
+
+const KEY='rs3-calculadoras-v1',CHK='rs3-checklist-v1';
+const MAXXP=200000000;
+const xpAt=L=>{let p=0;for(let l=1;l<L;l++)p+=Math.floor(l+300*2**(l/7));return Math.floor(p/4)};
+const XPT=[0];for(let L=1;L<=120;L++)XPT[L]=xpAt(L);
+const lvlAt=x=>{let L=1;while(L<120&&XPT[L+1]<=x)L++;return L};
+
+// ---- estado: rsn e aba em comum; o resto por skill (sk.<id>)
+// pins: passos fixados, em ordem; cada um {log, ate?, m?} (m = o que você mudou; os de antes dele ficam fixos como estavam). Os passos depois do último fixado são automáticos.
+let S;try{S=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){S=null}
+if(!S||typeof S!=='object'||Array.isArray(S))S={};
+if(typeof S.rsn!=='string')S.rsn='';
+if(!SKILLS[S.tab])S.tab=Object.keys(SKILLS)[0];
+if(!S.sk||typeof S.sk!=='object'||Array.isArray(S.sk))S.sk={};
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+for(const id in SKILLS){const d=S.sk[id]&&typeof S.sk[id]==='object'?S.sk[id]:{},sk=SKILLS[id];
+  const names=new Set(sk.itens.map(i=>i.n));
+  S.sk[id]={xp:clamp(Math.round(+d.xp||0),0,MAXXP),goal:clamp(Math.round(+d.goal||XPT[99]),0,MAXXP),
+    crit:d.crit==='rapido'?'rapido':'barato',avatar:[0,3,4,5,6].includes(+d.avatar)?+d.avatar:0,
+    outfit:sk.equip.some(o=>+o[0]===+d.outfit)?+d.outfit:0,custom:clamp(+d.custom||0,0,1600),bxp:clamp(Math.round(+d.bxp||0),0,MAXXP),
+    pins:(Array.isArray(d.pins)?d.pins:[]).filter(p=>p&&names.has(p.log)).map(p=>({log:p.log,...(Number.isInteger(p.ate)&&p.ate>1&&p.ate<=120?{ate:p.ate}:{}),...(p.m?{m:1}:{})})).slice(0,100),
+    hsAt:typeof d.hsAt==='string'?d.hsAt:''};
+}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=n=>Math.round(n).toLocaleString('pt-BR');
+const fmt1=n=>(+n).toLocaleString('pt-BR',{maximumFractionDigits:1});
+const gp=n=>n>=1e9?(n/1e9).toLocaleString('pt-BR',{maximumFractionDigits:2})+'b':n>=1e6?(n/1e6).toLocaleString('pt-BR',{maximumFractionDigits:2})+'m':n>=1e4?(n/1e3).toLocaleString('pt-BR',{maximumFractionDigits:1})+'k':fmt(n);
+// aceita 13.034.431, 13034431, 500k, 13,03m
+const num=v=>{const t=String(v).trim().toLowerCase().replace(/\s/g,'');const m=t.match(/^([\d.,]*\d)([kmb])$/);
+  if(m){const x=parseFloat(m[1].replace(/\./g,'').replace(',','.'));return isNaN(x)?0:Math.round(x*{k:1e3,m:1e6,b:1e9}[m[2]])}
+  const n=parseInt(t.replace(/\D/g,''),10);return isNaN(n)?0:n};
+
+let PR={},pDate=null,pWait=0;
+const SK=()=>SKILLS[S.tab],ST=()=>S.sk[S.tab];
+const BYN=()=>Object.fromEntries(SK().itens.map(i=>[i.n,i]));
+const priceOf=it=>it.ge&&PR[it.n]>0?PR[it.n]:null;
+const boostPct=()=>{const st=ST();return (st.avatar+st.outfit+st.custom)/100};
+
+// ---- escadinha
+// melhor item liberado no nível L pelo critério; itens fora do GE só entram à mão
+function best(L){const st=ST(),c=SK().itens.filter(i=>i.ge&&i.lv<=L);if(!c.length)return null;
+  const cheap=st.crit==='barato'&&c.some(i=>priceOf(i)!=null);
+  if(cheap){const p=c.filter(i=>priceOf(i)!=null);return p.reduce((a,b)=>{const da=priceOf(a)/a.xp,db=priceOf(b)/b.xp;return db<da-1e-12||(Math.abs(db-da)<=1e-12&&b.xp>a.xp)?b:a})}
+  return c.reduce((a,b)=>b.xp>a.xp||(b.xp===a.xp&&(priceOf(b)??Infinity)<(priceOf(a)??Infinity))?b:a)}
+function ladder(){const st=ST(),sk=SK(),byn=BYN(),mult=1+boostPct();
+  const goal=st.goal,goalL=lvlAt(goal);
+  let x=st.xp,bx=st.bxp;const out=[];
+  // passos fixados que já ficaram para trás (o "até" já foi alcançado) saem da frente
+  let pins=st.pins.slice();while(pins.length&&pins[0].ate&&pins[0].ate<=lvlAt(x))pins.shift();
+  const ups=[...new Set(sk.itens.filter(i=>i.ge).map(i=>i.lv))].sort((a,b)=>a-b);
+  for(let i=0;x<goal&&i<200;i++){const L=lvlAt(x),pin=pins[i]||null;
+    const auto=best(L);let it=pin&&byn[pin.log]&&byn[pin.log].lv<=L?byn[pin.log]:auto;
+    if(!it)break;
+    let ate=null;
+    if(pin&&pin.ate&&pin.ate>L)ate=pin.ate;
+    else{const b0=auto;for(const u of ups){if(u<=L)continue;if(u>=goalL&&XPT[u]>=goal)break;if(best(u)!==b0){ate=u;break}}}
+    const xEnd=ate!=null?Math.min(XPT[ate],goal):goal;
+    const need=xEnd-x,per=it.xp*mult;
+    const n=Math.max(1,bx>=need/2?Math.ceil(need/2/per-1e-9):Math.ceil((need-bx)/per-1e-9));
+    const gain=n*per,bonus=Math.min(gain,bx);bx-=bonus;
+    out.push({i,it,auto:it===auto,pinned:!!pin,mine:!!(pin&&pin.m),from:L,fromX:x,to:xEnd>=goal?goalL:ate,toX:xEnd,n,per,bonus,price:priceOf(it)});
+    x+=gain+bonus;
+  }
+  return out}
+
+// mudar o passo i: os anteriores ficam como estão (fixados), o i muda e os seguintes voltam a ser automáticos
+function pinStep(steps,i,patch){const st=ST();
+  st.pins=steps.slice(0,i).map(s=>Object.assign({log:s.it.n,ate:s.to},s.mine?{m:1}:{}));
+  const cur=steps[i];st.pins.push(Object.assign({log:cur.it.n},patch,{m:1}));
+  if(st.pins[i].ate==null)delete st.pins[i].ate;
+  save();render()}
+
+// ---- tela
+function renderTabs(){$('#tabs').innerHTML=Object.entries(SKILLS).map(([id,s])=>'<button type="button" role="tab" data-tab="'+id+'" aria-selected="'+(id===S.tab)+'">'+esc(s.nome)+'<small>'+esc(s.metodo)+'</small></button>').join('')}
+function syncForm(){const st=ST(),sk=SK();
+  $('#rsn').value=S.rsn;$('#cxp').value=fmt(st.xp);$('#clv').value=lvlAt(st.xp);$('#gxp').value=fmt(st.goal);$('#glv').value=lvlAt(st.goal);
+  $('#crit').value=st.crit;$('#avatar').value=st.avatar;$('#custom').value=st.custom||'';$('#bxp').value=st.bxp?fmt(st.bxp):'';
+  $('#outfit').innerHTML=sk.equip.map(o=>'<option value="'+o[0]+'">'+esc(o[1])+'</option>').join('');$('#outfit').value=st.outfit;
+  $('#crit').options[1].textContent='Mais XP por '+sk.item.toLowerCase();
+  hsNote()}
+function hsNote(msg,bad){const el=$('#hsnote'),st=ST();
+  if(msg){el.textContent=msg;el.className='note full'+(bad?' bad':'');return}
+  el.className='note full';el.textContent=st.hsAt?'XP atual sincronizado com os hiscores em '+st.hsAt+'.':''}
+const icon=it=>it.id?'<img src="/api/icon/'+it.id+'.gif" alt="" loading="lazy">':'<span class="ph"></span>';
+function render(){const st=ST(),sk=SK(),steps=ladder(),pct=boostPct();
+  const left=Math.max(0,st.goal-st.xp);
+  $('#calcnote').innerHTML='XP por '+esc(sk.item.toLowerCase())+' como na '+wikiLink(sk.calc,'calculadora da wiki')+(pct?', com +'+fmt1(pct*100)+'% de boost':'')+'. O bonus XP dobra o que você ganha até acabar.';
+  $('#reauto').hidden=!st.pins.length;
+  // escadinha
+  if(st.goal<=st.xp){$('#ladder').innerHTML='<p class="empty">A meta já foi alcançada: coloque uma meta acima do XP atual.</p>'}
+  else if(!steps.length){$('#ladder').innerHTML='<p class="empty">Nenhum item liberado nesse nível.</p>'}
+  else{
+    const rows=steps.map(s=>{const opts=sk.itens.filter(i=>i.lv<=s.from).map(i=>'<option value="'+esc(i.n)+'"'+(i===s.it?' selected':'')+'>'+esc(i.n)+(i.ge?'':' (fora do GE)')+'</option>').join('');
+      const last=s.toX>=st.goal;
+      return '<tr class="'+(s.mine?'pin':'')+'" data-i="'+s.i+'">'
+        +'<td class="l"><div class="lv"><b>'+s.from+'</b><span class="a">→</span><input type="number" class="ate" min="'+(s.from+1)+'" max="120" value="'+s.to+'" title="Até o nível'+(last?' (a meta)':'')+'" aria-label="Até o nível"></div></td>'
+        +'<td class="l"><div class="it">'+icon(s.it)+'<span><select class="log" aria-label="'+esc(sk.item)+' do passo">'+opts+'</select>'
+          +'<small>'+(s.mine?'<span class="tag">escolhido</span> ':s.pinned?'<span class="tag">fixo</span> ':'<span class="tag">auto</span> ')+fmt1(s.per)+' XP cada'+(s.it.ge?'':' · <span class="warn">fora do GE</span>')+'</small></span></div></td>'
+        +'<td>'+fmt(s.n)+'</td><td>'+fmt(s.toX-s.fromX)+(s.bonus?'<br><small class="warn">'+fmt(s.bonus)+' de bonus</small>':'')+'</td>'
+        +'<td>'+(s.price!=null?gp(s.price):'—')+'</td><td>'+(s.price!=null?gp(s.price*s.n):'—')+'</td></tr>'});
+    $('#ladder').innerHTML='<div class="tw"><table><thead><tr><th class="l">Níveis</th><th class="l">'+esc(sk.item)+'</th><th>Quantidade</th><th>XP</th><th>Preço un.</th><th>Custo</th></tr></thead><tbody>'+rows.join('')+'</tbody></table></div>';
+  }
+  $('#ladsub').textContent=steps.length?steps.length+(steps.length>1?' passos':' passo'):'';
+  // total por item
+  const tot=new Map();for(const s of steps){const t=tot.get(s.it)||{it:s.it,n:0};t.n+=s.n;tot.set(s.it,t)}
+  const T=[...tot.values()].sort((a,b)=>a.it.lv-b.it.lv);
+  let cost=0,count=0,noPrice=false;for(const t of T){count+=t.n;const p=priceOf(t.it);if(p!=null)cost+=p*t.n;else noPrice=true}
+  $('#tot').innerHTML=T.length?'<div class="tw"><table><thead><tr><th class="l">'+esc(sk.item)+'</th><th>Quantidade</th><th>Preço un.</th><th>Custo</th></tr></thead><tbody>'
+    +T.map(t=>{const p=priceOf(t.it);return '<tr><td class="l"><div class="it">'+icon(t.it)+'<span>'+wikiLink(t.it.n)+(t.it.pt?'<small>'+esc(t.it.pt)+'</small>':'')+'</span></div></td><td>'+fmt(t.n)+'</td><td>'+(p!=null?gp(p):'—')+'</td><td>'+(p!=null?gp(p*t.n):'—')+'</td></tr>'}).join('')
+    +'</tbody><tfoot><tr><td class="l">Total</td><td>'+fmt(count)+'</td><td></td><td>'+gp(cost)+(noPrice?'*':'')+'</td></tr></tfoot></table></div>'+(noPrice?'<p class="note">* sem os itens fora do GE.</p>':''):'<p class="empty">Nada a juntar.</p>';
+  $('#tochk').disabled=!T.length;
+  $('#kpis').innerHTML=[[fmt(left),'XP que falta'],[fmt(count),sk.un],[gp(cost)+(noPrice?'*':''),'custo'],[steps.length,steps.length===1?'passo':'passos']].map(k=>'<div class="kpi"><b>'+k[0]+'</b><span>'+k[1]+'</span></div>').join('');
+  renderPrices();
+  lastSteps=steps;lastTot=T;
+}
+let lastSteps=[],lastTot=[];
+function renderPrices(){const el=$('#psub');el.textContent=pDate?'Preços do GE de '+pDate:'Sem preços do GE ainda';$('#prefresh').disabled=pWait>0;$('#prefresh').title=pWait>0?'Dá para atualizar de novo em '+pWait+' s':''}
+
+// ---- eventos
+$('#tabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(!b)return;S.tab=b.dataset.tab;save();renderTabs();syncForm();render()});
+$('#set').addEventListener('input',e=>{const el=e.target,k=el.id,st=ST();if(!k)return;
+  if(k==='rsn'){S.rsn=el.value.trim();save();return}
+  if(k==='cxp'){st.xp=clamp(num(el.value),0,MAXXP);$('#clv').value=lvlAt(st.xp)}
+  else if(k==='gxp'){st.goal=clamp(num(el.value),0,MAXXP);$('#glv').value=lvlAt(st.goal)}
+  else if(k==='clv'||k==='glv'){const L=parseInt(el.value,10);if(!(L>=1&&L<=120))return;
+    if(k==='clv'){st.xp=XPT[L];$('#cxp').value=fmt(st.xp)}else{st.goal=XPT[L];$('#gxp').value=fmt(st.goal)}}
+  else if(k==='bxp')st.bxp=clamp(num(el.value),0,MAXXP);
+  else if(k==='custom')st.custom=clamp(+el.value||0,0,1600);
+  else if(k==='avatar'||k==='outfit')st[k]=+el.value;
+  else if(k==='crit')st.crit=el.value;
+  else return;
+  save();render()});
+// ao sair do campo, mostra o número formatado
+$('#set').addEventListener('change',e=>{const st=ST(),k=e.target.id;
+  if(k==='cxp')e.target.value=fmt(st.xp);else if(k==='gxp')e.target.value=fmt(st.goal);else if(k==='bxp')e.target.value=st.bxp?fmt(st.bxp):'';
+  else if(k==='clv')e.target.value=lvlAt(st.xp);else if(k==='glv')e.target.value=lvlAt(st.goal)});
+$('#ladder').addEventListener('change',e=>{const tr=e.target.closest('tr[data-i]');if(!tr)return;const i=+tr.dataset.i,s=lastSteps[i];if(!s)return;
+  // refaz a tabela fora do evento: trocar o innerHTML com o campo em foco dispararia outro change no meio
+  const steps=lastSteps;
+  if(e.target.classList.contains('log')){const v=e.target.value;setTimeout(()=>pinStep(steps,i,{log:v}))}
+  else if(e.target.classList.contains('ate')){const v=parseInt(e.target.value,10);
+    if(!(v>s.from&&v<=120)){e.target.value=s.to;return}
+    if(v===s.to&&s.pinned)return;
+    setTimeout(()=>pinStep(steps,i,{log:s.it.n,ate:v}))}});
+$('#reauto').addEventListener('click',()=>{ST().pins=[];save();render()});
+
+async function hsync(){const nick=($('#rsn').value||'').trim(),b=$('#hsync'),sk=SK(),st=ST();
+  if(!/^[A-Za-z0-9 _-]{1,12}$/.test(nick)){hsNote('Nick inválido: até 12 letras, números, espaço, - ou _.',true);return}
+  S.rsn=nick;save();b.disabled=true;b.textContent='Buscando…';hsNote('Buscando '+nick+' nos hiscores…');
+  try{const r=await fetch('/api/hiscore?player='+encodeURIComponent(nick));const d=await r.json().catch(()=>({}));
+    if(r.status===404){hsNote('Nick não encontrado nos hiscores.',true);return}
+    if(r.status===429){hsNote('Muitas consultas seguidas. Espere um minuto e tente de novo.',true);return}
+    if(!r.ok||!d.skills){hsNote('Não deu para falar com os hiscores agora. Tente de novo mais tarde.',true);return}
+    const n=d.skills[sk.hs];
+    if(!n||n.xp<0){hsNote(nick+' não aparece no ranking de '+sk.nome+' dos hiscores (XP baixo demais para o ranking). Preencha à mão.',true);return}
+    st.xp=clamp(n.xp,0,MAXXP);
+    const now=new Date();st.hsAt=now.toLocaleDateString('sv-SE')+' '+now.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+(d.player?' ('+d.player+')':'');
+    save();syncForm();render();
+  }catch(e){hsNote('Não deu para falar com os hiscores agora. Tente de novo mais tarde.',true)}
+  finally{b.disabled=false;b.textContent='Sincronizar'}}
+$('#hsync').addEventListener('click',hsync);
+$('#rsn').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();hsync()}});
+
+// soma os itens do total no Checklist (mesmo navegador): item que já está lá tem o Preciso somado
+$('#tochk').addEventListener('click',()=>{const T=lastTot,msg=$('#chkmsg');if(!T.length)return;
+  if(!confirm('Adicionar '+T.length+(T.length>1?' itens':' item')+' ao Checklist? Se o item já estiver lá, a quantidade é somada ao Preciso.'))return;
+  let C;try{C=JSON.parse(localStorage.getItem(CHK)||'null')}catch(e){C=null}
+  if(!C||typeof C!=='object'||Array.isArray(C))C={};if(!Array.isArray(C.items))C.items=[];
+  let add=0,sum=0;
+  for(const t of T){const it=t.it,ex=C.items.find(x=>x&&(it.id?x.id===it.id:!x.id&&String(x.nome).toLowerCase()===it.n.toLowerCase()));
+    if(ex){ex.need=(+ex.need||0)+t.n;sum++}
+    else{C.items.push({id:it.id,nome:it.n,pt:it.pt,need:t.n,per:1,have:0,ip:0,step:0,kids:[]});add++}}
+  try{localStorage.setItem(CHK,JSON.stringify(C))}catch(e){msg.textContent='Não deu para gravar no Checklist.';return}
+  msg.innerHTML=(add?add+(add>1?' itens novos':' item novo'):'')+(add&&sum?' e ':'')+(sum?sum+(sum>1?' somados':' somado'):'')+' no <a href="/checklist/">Checklist</a>.'});
+
+function applyPrices(d){if(!d)return;PR=d.prices||{};pDate=d.updated||null;pWait=d.retry_in||0;render()}
+$('#prefresh').addEventListener('click',async()=>{const b=$('#prefresh');b.disabled=true;b.textContent='Atualizando…';
+  try{const r=await fetch('/api/prices/refresh',{method:'POST'});const d=await r.json().catch(()=>({}));if(d&&d.prices)applyPrices(d);else if(d&&d.retry_in)pWait=d.retry_in}catch(e){}
+  finally{b.textContent='Atualizar preços';renderPrices()}});
+setInterval(()=>{if(pWait>0){pWait--;if(!pWait)renderPrices()}},1000);
+
+renderTabs();syncForm();render();
+fetch('api/prices').then(r=>r.ok?r.json():null).then(applyPrices).catch(()=>{});
+</script>
+</body>
+</html>
