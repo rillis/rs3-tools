@@ -50,10 +50,10 @@ A lista de atividades fica no começo do script de `app/modules/rotina/index.htm
 
 ### Calculadoras
 
-Calculadoras de skills, uma por aba (por enquanto, Firemaking com bonfire). Em vez de um item só do nível atual até a meta, monta uma escadinha de passos: do 10 ao 15 com tal tronco, do 15 ao 35 com outro, e assim por diante.
+Calculadoras de skills, uma por aba, com o ícone da skill (da wiki, em `app/modules/calculadoras/img/`) e o método (por enquanto, Firemaking com bonfire). Em vez de um item só do nível atual até a meta, monta uma escadinha de passos: do 10 ao 15 com tal tronco, do 15 ao 35 com outro, e assim por diante.
 
 - Nick com o botão Sincronizar (puxa o XP atual da skill dos hiscores), XP e nível atuais, XP e nível da meta. Preencher o XP acerta o nível, e preencher o nível usa o XP do começo dele.
-- A escolha automática de cada passo pode ser a mais barata (menor gp por XP, pelo preço do GE) ou a de mais XP por item. Um passo novo começa quando libera um item que muda essa escolha.
+- A escolha automática de cada passo pode ser a de mais XP por item (o padrão) ou a mais barata (menor gp por XP, pelo preço do GE). Um passo novo começa quando libera um item que muda essa escolha.
 - Em cada passo dá para trocar o item ou o nível em que ele termina. Os passos anteriores ficam fixos e os seguintes se refazem a partir dali. "Refazer automático" desfaz as escolhas.
 - Boosts: avatar do clan, equipamento da skill (em Firemaking, Flame gloves e Ring of fire), outros boosts em % e bonus XP guardado (dobra o que você ganha até acabar).
 - O total junta a quantidade e o custo de cada item, e "Mandar para o Checklist" soma esses itens no Checklist do mesmo navegador.

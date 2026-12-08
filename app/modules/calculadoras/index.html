@@ -30,7 +30,9 @@ main{max-width:1320px;margin:0 auto;padding-block:18px 40px}
 .tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--vio)}
 .tabs button:hover{color:var(--ink)}
 .tabs button:focus-visible{outline:2px solid var(--vio);outline-offset:1px}
-.tabs small{font-weight:400;color:var(--mute);margin-left:6px}
+.tabs button{display:inline-flex;align-items:center;gap:8px}
+.tabs img{width:25px;height:25px;image-rendering:pixelated}
+.tabs small{font-weight:600;font-size:14px;color:inherit}
 .top{display:grid;grid-template-columns:minmax(0,360px) minmax(0,1fr);gap:24px;align-items:start}
 @media(max-width:900px){.top{grid-template-columns:minmax(0,1fr)}}
 section{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px}
@@ -105,7 +107,7 @@ input.ip{width:7em;padding:4px 6px;font-size:14px}
       <label>XP da meta<input type="text" class="n" id="gxp" inputmode="numeric" autocomplete="off"></label>
       <label>Nível da meta<input type="number" class="n" id="glv" min="1" max="120"></label>
       <hr>
-      <label class="full">Escolha automática do passo<select id="crit"><option value="barato">Mais barato (menor gp por XP)</option><option value="rapido">Mais XP por item</option></select></label>
+      <label class="full">Escolha automática do passo<select id="crit"><option value="rapido">Mais XP por item</option><option value="barato">Mais barato (menor gp por XP)</option></select></label>
       <label>Avatar do clan<select id="avatar"><option value="0">Nenhum</option><option value="3">+3%</option><option value="4">+4%</option><option value="5">+5%</option><option value="6">+6%</option></select></label>
       <label id="outfitL">Equipamento<select id="outfit"></select></label>
       <label>Outros boosts (%)<input type="number" class="n" id="custom" min="0" max="1600"></label>
@@ -137,7 +139,7 @@ input.ip{width:7em;padding:4px 6px;font-size:14px}
 // opções de equipamento (bônus em %) e a página da wiki de onde vieram os números.
 // Firemaking (bonfire): Module:Skill calc/Firemaking/data, método Bonfire.
 const SKILLS={
-  firemaking:{nome:'Firemaking',metodo:'Bonfire',hs:'Firemaking',calc:'Calculator:Firemaking',un:'troncos',item:'Tronco',
+  firemaking:{nome:'Firemaking',icone:'img/firemaking.png',metodo:'Bonfire',hs:'Firemaking',calc:'Calculator:Firemaking',un:'troncos',item:'Tronco',
     equip:[['0','Nenhum'],['2','Flame gloves ou Ring of fire (+2%)'],['5','Flame gloves e Ring of fire (+5%)']],
     itens:[
       {n:'Logs',pt:'Lenha',id:1511,lv:1,xp:50},
@@ -184,7 +186,7 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 for(const id in SKILLS){const d=S.sk[id]&&typeof S.sk[id]==='object'?S.sk[id]:{},sk=SKILLS[id];
   const names=new Set(sk.itens.map(i=>i.n));
   S.sk[id]={xp:clamp(Math.round(+d.xp||0),0,MAXXP),goal:clamp(Math.round(+d.goal||XPT[99]),0,MAXXP),
-    crit:d.crit==='rapido'?'rapido':'barato',avatar:[0,3,4,5,6].includes(+d.avatar)?+d.avatar:0,
+    crit:d.crit==='barato'?'barato':'rapido',avatar:[0,3,4,5,6].includes(+d.avatar)?+d.avatar:0,
     outfit:sk.equip.some(o=>+o[0]===+d.outfit)?+d.outfit:0,custom:clamp(+d.custom||0,0,1600),bxp:clamp(Math.round(+d.bxp||0),0,MAXXP),
     pins:(Array.isArray(d.pins)?d.pins:[]).filter(p=>p&&names.has(p.log)).map(p=>({log:p.log,...(Number.isInteger(p.ate)&&p.ate>1&&p.ate<=120?{ate:p.ate}:{}),...(p.m?{m:1}:{})})).slice(0,100),
     hsAt:typeof d.hsAt==='string'?d.hsAt:''};
@@ -241,12 +243,12 @@ function pinStep(steps,i,patch){const st=ST();
   save();render()}
 
 // ---- tela
-function renderTabs(){$('#tabs').innerHTML=Object.entries(SKILLS).map(([id,s])=>'<button type="button" role="tab" data-tab="'+id+'" aria-selected="'+(id===S.tab)+'">'+esc(s.nome)+'<small>'+esc(s.metodo)+'</small></button>').join('')}
+function renderTabs(){$('#tabs').innerHTML=Object.entries(SKILLS).map(([id,s])=>'<button type="button" role="tab" data-tab="'+id+'" aria-selected="'+(id===S.tab)+'" aria-label="'+esc(s.nome+' ('+s.metodo+')')+'" title="'+esc(s.nome)+'">'+(s.icone?'<img src="'+s.icone+'" alt="">':esc(s.nome))+'<small>'+esc(s.metodo)+'</small></button>').join('')}
 function syncForm(){const st=ST(),sk=SK();
   $('#rsn').value=S.rsn;$('#iron').checked=S.iron;$('#cxp').value=fmt(st.xp);$('#clv').value=lvlAt(st.xp);$('#gxp').value=fmt(st.goal);$('#glv').value=lvlAt(st.goal);
   $('#crit').value=st.crit;$('#avatar').value=st.avatar;$('#custom').value=st.custom||'';$('#bxp').value=st.bxp?fmt(st.bxp):'';
   $('#outfit').innerHTML=sk.equip.map(o=>'<option value="'+o[0]+'">'+esc(o[1])+'</option>').join('');$('#outfit').value=st.outfit;
-  $('#crit').options[1].textContent='Mais XP por '+sk.item.toLowerCase();
+  $('#crit').options[0].textContent='Mais XP por '+sk.item.toLowerCase();
   hsNote()}
 function hsNote(msg,bad){const el=$('#hsnote'),st=ST();
   if(msg){el.textContent=msg;el.className='note full'+(bad?' bad':'');return}
