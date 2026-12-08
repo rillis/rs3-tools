@@ -138,7 +138,7 @@ input.ip{width:7em;padding:4px 6px;font-size:14px}
 </main>
 
 <script>
-// ---- dados das skills. Cada skill: itens (nome no GE, nome em pt, id do GE, nível, XP por item; ge:false = fora do GE),
+// ---- dados das skills. Cada skill: itens (nome no GE, nome em pt, id do GE, nível, XP por item; ge:false = fora do GE, com img: imagem da wiki),
 // opções de equipamento (bônus em %) e a página da wiki de onde vieram os números.
 // Firemaking (bonfire): Module:Skill calc/Firemaking/data, método Bonfire.
 const SKILLS={
@@ -158,11 +158,11 @@ const SKILLS={
       {n:'Yew logs',pt:'Lenha de teixo',id:1515,lv:60,xp:260},
       {n:'Magic logs',pt:'Lenha mágica',id:1513,lv:75,xp:309.5},
       {n:'Corrupted magic logs',pt:'Lenha mágica corrompida',id:40338,lv:75,xp:321.9},
-      {n:'Blisterwood logs',pt:'',id:null,lv:76,xp:309.5,ge:false},
-      {n:'Cursed magic logs',pt:'',id:null,lv:82,xp:309.5,ge:false},
-      {n:'Curly root',pt:'',id:null,lv:83,xp:378.7,ge:false},
+      {n:'Blisterwood logs',pt:'',id:null,img:'img/blisterwood-logs.png',lv:76,xp:309.5,ge:false},
+      {n:'Cursed magic logs',pt:'',id:null,img:'img/cursed-magic-logs.png',lv:82,xp:309.5,ge:false},
+      {n:'Curly root',pt:'',id:null,img:'img/curly-root.png',lv:83,xp:378.7,ge:false},
       {n:'Elder logs',pt:'Lenha antiga',id:29556,lv:90,xp:449},
-      {n:'Driftwood',pt:'',id:null,lv:92,xp:454,ge:false},
+      {n:'Driftwood',pt:'',id:null,img:'img/driftwood.png',lv:92,xp:454,ge:false},
       {n:'Eternal magic logs',pt:'Lenha Mágica Eterna',id:58250,lv:100,xp:553},
     ]},
 };
@@ -256,7 +256,8 @@ function syncForm(){const st=ST(),sk=SK();
 function hsNote(msg,bad){const el=$('#hsnote'),st=ST();
   if(msg){el.textContent=msg;el.className='note full'+(bad?' bad':'');return}
   el.className='note full';el.textContent=st.hsAt?'XP atual sincronizado com os hiscores em '+st.hsAt+'.':''}
-const icon=it=>it.id?'<img src="/api/icon/'+it.id+'.gif" alt="" loading="lazy">':'<span class="ph"></span>';
+// ícone do GE pelo id; item fora do GE usa a imagem da wiki guardada em img/
+const icon=it=>it.id?'<img src="/api/icon/'+it.id+'.gif" alt="" loading="lazy">':it.img?'<img src="'+it.img+'" alt="" loading="lazy">':'<span class="ph"></span>';
 function render(){const st=ST(),sk=SK(),steps=ladder(),pct=boostPct();
   const left=Math.max(0,st.goal-st.xp);
   $('#calcnote').innerHTML='XP por '+esc(sk.item.toLowerCase())+' como na '+wikiLink(sk.calc,'calculadora da wiki')+(pct?', com +'+fmt1(pct*100)+'% de boost':'')+'. O bonus XP dobra o que você ganha até acabar.';

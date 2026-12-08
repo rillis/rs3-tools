@@ -50,7 +50,7 @@ A lista de atividades fica no começo do script de `app/modules/rotina/index.htm
 
 ### Calculadoras
 
-Calculadoras de skills, uma por aba, com o ícone da skill (da wiki, em `app/modules/calculadoras/img/`) e o método (por enquanto, Firemaking com bonfire). Em vez de um item só do nível atual até a meta, monta uma escadinha de passos: do 10 ao 15 com tal tronco, do 15 ao 35 com outro, e assim por diante.
+Calculadoras de skills, uma por aba, com o ícone da skill (as imagens da wiki, inclusive as dos itens fora do GE, ficam em `app/modules/calculadoras/img/`) e o método (por enquanto, Firemaking com bonfire). Em vez de um item só do nível atual até a meta, monta uma escadinha de passos: do 10 ao 15 com tal tronco, do 15 ao 35 com outro, e assim por diante.
 
 - Nick com o botão Sincronizar (puxa o XP atual da skill dos hiscores), XP e nível atuais, XP e nível da meta. Preencher o XP acerta o nível, e preencher o nível usa o XP do começo dele.
 - A escolha automática de cada passo pode ser a de mais XP por item (o padrão) ou a mais barata (menor gp por XP, pelo preço do GE). Um passo novo começa quando libera um item que muda essa escolha.
