@@ -77,6 +77,8 @@ tr.idle .tx,tr.idle .spr,tr.idle td:nth-child(n+3){opacity:.5}
 .per{display:inline-flex;align-items:center;gap:4px;color:var(--mute);font-size:13px}
 td input.pi{width:4.5em}
 .calc{display:block;font-size:12px;color:var(--mute);margin-top:2px}
+.stp{display:block;margin:2px 0 0 auto;border:0;background:none;padding:0;font-size:12px;font-weight:600;color:var(--mute);font-variant-numeric:tabular-nums;cursor:pointer}
+.stp:hover{color:var(--vio);text-decoration:underline}
 .tgt{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin-top:8px;font-size:14px;background:color-mix(in srgb,var(--vio) 12%,transparent);border:1px solid var(--vio);border-radius:8px;padding:6px 10px}
 .tgt[hidden]{display:none}
 .tgt button{padding:3px 10px;font-size:13px}
@@ -153,7 +155,7 @@ let S;try{S=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){S=null}
 S=Object.assign({},DEF,S&&typeof S==='object'?S:{});
 if(!Array.isArray(S.items))S.items=[];
 const clean=(it,d)=>({id:Number.isInteger(it.id)?it.id:null,nome:it.nome.slice(0,80),pt:typeof it.pt==='string'?it.pt:'',
-  need:+it.need||0,per:Math.max(0,+it.per||0)||1,have:+it.have||0,ip:+it.ip||0,
+  need:+it.need||0,per:Math.max(0,+it.per||0)||1,have:+it.have||0,ip:+it.ip||0,step:Math.round(+it.step||0),
   kids:d<MAXD&&Array.isArray(it.kids)?it.kids.filter(k=>k&&typeof k.nome==='string').map(k=>clean(k,d+1)):[]});
 S.items=S.items.filter(it=>it&&typeof it.nome==='string').map(it=>clean(it,0));
 
@@ -214,6 +216,12 @@ const calc=v=>{
   const prod=()=>{let x=atom();while(tk[i]==='*'||tk[i]==='/'){const o=tk[i++],y=atom();x=o==='*'?x*y:x/y}return x};
   const sum=()=>{let x=prod();while(tk[i]==='+'||tk[i]==='-'){const o=tk[i++],y=prod();x=o==='+'?x+y:x-y}return x};
   try{const r=sum();if(i!==tk.length||!isFinite(r))return null;return Math.max(0,Math.round(r))}catch(e){return null}};
+// conta simples sobre o que já tem (507+10, +10, -3): devolve o novo valor e o passo, para virar atalho
+const stepOf=(v,cur)=>{const t=String(v).toLowerCase().replace(/\s/g,'');
+  const m=t.match(/^(.*?)([-+])(\d[\d.,]*[kmb]?)$/);if(!m||/[-+*/()x]/.test(m[1]))return null;
+  if(m[1]!==''&&calc(m[1])!==cur)return null;
+  const d=num(m[3])*(m[2]==='-'?-1:1);return d?{have:Math.max(0,cur+d),step:d}:null};
+const stepTxt=n=>(n>0?'+':'−')+gp(Math.abs(n));
 const fmtPer=n=>n.toLocaleString('pt-BR',{maximumFractionDigits:3});
 const wl=(page,text)=>window.wikiLink?wikiLink(page,text):esc(text==null?page:text);
 const spr=(id,alt)=>id?`<img class="spr" src="/api/icon/${id}.gif" alt="${esc(alt)}" loading="lazy" width="36" height="32">`:`<span class="spr e" title="Sem ícone">—</span>`;
@@ -308,7 +316,7 @@ function render(){
       :`<input type="text" data-need="${path}" value="${it.need?fmt(it.need):''}" placeholder="0" aria-label="Preciso de ${esc(it.nome)}" title="Aceita contas: 28+28, 3*500, 10k-250">`;
     return `<tr class="${d?'done':''}${kid?' kid':' root'}${idle?' idle':''}"><td class="l nm">${nm}</td>
       <td>${needCell}</td>
-      <td>${need>it.have?`<button type="button" class="okb" data-fill="${path}" title="Preencher o Tenho com ${fmt(need)}" aria-label="Tenho ${esc(it.nome)}: preencher com ${fmt(need)}">ok</button>`:''}<input type="text" data-have="${path}" value="${it.have?fmt(it.have):''}" placeholder="0" aria-label="Tenho de ${esc(it.nome)}" title="Aceita contas: 28+28, 3*500, 10k-250"></td>
+      <td>${need>it.have?`<button type="button" class="okb" data-fill="${path}" title="Preencher o Tenho com ${fmt(need)}" aria-label="Tenho ${esc(it.nome)}: preencher com ${fmt(need)}">ok</button>`:''}<input type="text" data-have="${path}" value="${it.have?fmt(it.have):''}" placeholder="0" aria-label="Tenho de ${esc(it.nome)}" title="Aceita contas: 28+28, 3*500, 10k-250; +10 ou -10 soma ou tira do que já tem">${it.step?`<button type="button" class="stp" data-step="${path}" title="Repetir a última conta: ${stepTxt(it.step)} no Tenho" aria-label="${esc(it.nome)}: ${stepTxt(it.step)} no Tenho">${stepTxt(it.step)}</button>`:''}</td>
       <td class="${d?'ok':miss?'miss':'mute'}">${d?'ok':need?fmt(miss):'—'}</td>
       <td class="mute">${crafted?'<span title="O custo vem dos ingredientes">receita</span>':S.iron?`<input type="text" inputmode="numeric" class="ip" data-ip="${path}" value="${it.ip?fmt(it.ip):''}" placeholder="—" aria-label="Preço de ${esc(it.nome)}" title="Preço por unidade (ex.: o da loja)">`:p?gp(p):'—'}</td>
       <td>${r.cost?gp(r.cost):'—'}</td>
@@ -342,7 +350,9 @@ document.addEventListener('change',e=>{
   const t=e.target,ds=t.dataset;
   const path=ds.need??ds.have??ds.ip??ds.per;
   if(path!=null){const it=node(path);if(!it)return;
-    if(ds.need!=null||ds.have!=null){const r=calc(t.value);if(r==null){t.setCustomValidity('Conta inválida');t.reportValidity();t.setCustomValidity('');return}it[ds.need!=null?'need':'have']=r}
+    const st=ds.have!=null?stepOf(t.value,it.have):null;
+    if(st){it.have=st.have;it.step=st.step}
+    else if(ds.need!=null||ds.have!=null){const r=calc(t.value);if(r==null){t.setCustomValidity('Conta inválida');t.reportValidity();t.setCustomValidity('');return}it[ds.need!=null?'need':'have']=r}
     else if(ds.ip!=null)it.ip=num(t.value);
     else{it.per=num(t.value,true)||1;remember(parentOf(path))}
     save();render()}
@@ -357,6 +367,8 @@ document.addEventListener('click',e=>{
   else if(t.dataset.kx!=null){const k=t.dataset.kx;openK.has(k)?openK.delete(k):openK.add(k);render()}
   else if(t.id==='tgtx'){setTarget(null)}
   else if(t.dataset.addk!=null){setTarget(t.dataset.addk);box.focus();box.scrollIntoView({block:'center',behavior:'smooth'})}
+  else if(t.dataset.step!=null){const it=node(t.dataset.step);if(!it||!it.step)return;it.have=Math.max(0,it.have+it.step);save();render();
+    const b=document.querySelector(`[data-step="${t.dataset.step}"]`);if(b)b.focus()}
   else if(t.dataset.fill!=null){const p=t.dataset.fill,it=node(p);if(!it)return;
     const rows=[];const top=p.split('.')[0];walk(S.items[+top],top,0,S.items[+top].need,rows);
     const r=rows.find(x=>x.path===p);if(r){it.have=r.need;save();render()}}
