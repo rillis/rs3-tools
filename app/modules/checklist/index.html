@@ -224,7 +224,7 @@ const stepOf=(v,cur)=>{const t=String(v).toLowerCase().replace(/\s/g,'');
 const stepTxt=n=>(n>0?'+':'−')+gp(Math.abs(n));
 const fmtPer=n=>n.toLocaleString('pt-BR',{maximumFractionDigits:3});
 const wl=(page,text)=>window.wikiLink?wikiLink(page,text):esc(text==null?page:text);
-const spr=(id,alt)=>id?`<img class="spr" src="/api/icon/${id}.gif" alt="${esc(alt)}" loading="lazy" width="36" height="32">`:`<span class="spr e" title="Sem ícone">—</span>`;
+const spr=(id,alt)=>id?`<img class="spr" src="/api/icon/${id}.gif?v=2" alt="${esc(alt)}" loading="lazy" width="36" height="32">`:`<span class="spr e" title="Sem ícone">—</span>`;
 const PRICE={};let pDate=null;
 // caminho de um item na árvore: "2" (item da lista) ou "2.0.1" (ingrediente de ingrediente)
 const node=path=>{let n=null,arr=S.items;for(const k of String(path).split('.')){n=arr[+k];if(!n)return null;arr=n.kids}return n};

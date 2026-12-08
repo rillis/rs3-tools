@@ -1,6 +1,7 @@
 """Servidor dos utilitários de RS3: página inicial, módulos, preços do GE e consulta aos hiscores.
 
 A configuração de cada módulo fica no navegador de quem usa (localStorage), não no servidor."""
+import hashlib
 import json
 import os
 import re
@@ -21,6 +22,8 @@ DATA = os.environ.get("DATA_DIR", "/data")
 PRICES = os.path.join(DATA, "prices.json")
 PRICE_URL = "https://chisel.weirdgloop.org/gazproj/gazbot/rs_dump.json"  # todos os itens do GE
 ICON_URL = "https://secure.runescape.com/m=itemdb_rs/obj_sprite.gif?id={}"  # ícone oficial do item
+WIKI_ICON_URL = "https://runescape.wiki/images/{}.png"  # usado quando o ícone oficial vem vazio
+BLANK_ICON = "708bfb01b0004209af2567716865622e"  # md5 do sprite 32x32 todo transparente que a Jagex manda para alguns itens
 ICONS = os.path.join(DATA, "icons")
 ICON_MAX = 256 * 1024
 HISCORE_URL = "https://secure.runescape.com/m=hiscore/index_lite.ws"
@@ -178,23 +181,52 @@ def search_items(q, limit=20):
     return [public(h[3]) for h in hits[:limit]]
 
 
-def item_icon(item_id):
-    """GIF oficial do item, baixado uma vez e guardado no disco."""
-    path = os.path.join(ICONS, f"{item_id}.gif")
-    if os.path.isfile(path):
-        with open(path, "rb") as fh:
-            return fh.read()
-    req = urllib.request.Request(ICON_URL.format(item_id), headers={"User-Agent": "rs3-utils/1.0"})
+wiki_miss = {}  # item -> horário da última tentativa sem sucesso na wiki
+
+
+def fetch_image(url, ctype):
+    req = urllib.request.Request(url, headers={"User-Agent": "rs3-utils/1.0"})
     with urllib.request.urlopen(req, timeout=15) as resp:
         body = resp.read(ICON_MAX + 1)
-        if resp.headers.get_content_type() != "image/gif" or len(body) > ICON_MAX:
+        if resp.headers.get_content_type() != ctype or len(body) > ICON_MAX:
             raise ValueError("resposta inesperada")
+    return body
+
+
+def store(path, body):
     os.makedirs(ICONS, exist_ok=True)
     tmp = f"{path}.{threading.get_ident()}.tmp"
     with open(tmp, "wb") as fh:
         fh.write(body)
     os.replace(tmp, path)
-    return body
+
+
+def item_icon(item_id):
+    """Ícone do item e o tipo dele, baixado uma vez e guardado no disco.
+
+    Vem o GIF oficial do GE; quando a Jagex manda o sprite vazio, usa o PNG da RuneScape Wiki."""
+    png = os.path.join(ICONS, f"{item_id}.png")
+    if os.path.isfile(png):
+        with open(png, "rb") as fh:
+            return fh.read(), "image/png"
+    gif = os.path.join(ICONS, f"{item_id}.gif")
+    if os.path.isfile(gif):
+        with open(gif, "rb") as fh:
+            body = fh.read()
+    else:
+        body = fetch_image(ICON_URL.format(item_id), "image/gif")
+        store(gif, body)
+    if hashlib.md5(body).hexdigest() != BLANK_ICON or time.time() - wiki_miss.get(item_id, 0) < 3600:
+        return body, "image/gif"
+    name = item_index()["by_id"][item_id]["nome"].replace(" ", "_")
+    try:
+        wiki = fetch_image(WIKI_ICON_URL.format(urllib.parse.quote(name)), "image/png")
+    except Exception as exc:
+        wiki_miss[item_id] = time.time()
+        log(f"ícone {item_id} vazio e sem imagem na wiki: {exc}")
+        return body, "image/gif"
+    store(png, wiki)
+    return wiki, "image/png"
 
 
 def prices_body():
@@ -331,12 +363,12 @@ class Handler(BaseHTTPRequestHandler):
                 self.send(404, {"status": "not_found"})
                 return
             try:
-                body = item_icon(item_id)
+                body, ctype = item_icon(item_id)
             except Exception as exc:
                 log(f"falha no ícone {item_id}: {exc}")
                 self.send(502, {"status": "erro"})
                 return
-            self.send(200, body, "image/gif", {"Cache-Control": "public, max-age=604800"})
+            self.send(200, body, ctype, {"Cache-Control": "public, max-age=604800"})
         elif path == "/api/modules":
             self.send(200, [{"id": k, "nome": m.get("nome", k), "descricao": m.get("descricao", ""),
                              "ordem": m.get("ordem", 99)} for k, m in MODULES.items()])
