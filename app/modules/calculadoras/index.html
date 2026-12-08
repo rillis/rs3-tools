@@ -110,6 +110,7 @@ input.ip{width:7em;padding:4px 6px;font-size:14px}
       <label>XP da meta<input type="text" class="n" id="gxp" inputmode="numeric" autocomplete="off"></label>
       <label>Nível da meta<input type="number" class="n" id="glv" min="1" max="120"></label>
       <hr>
+      <label class="full">Método de cálculo do XP<select id="xpm"><option value="est">Estimativa (o XP sobe com o nível)</option><option value="wiki">Wiki (XP fixo por item)</option></select></label>
       <label class="full">Escolha automática do passo<select id="crit"><option value="rapido">Mais XP por item</option><option value="barato">Mais barato (menor gp por XP)</option></select></label>
       <label>Avatar do clan<select id="avatar"><option value="0">Nenhum</option><option value="3">+3%</option><option value="4">+4%</option><option value="5">+5%</option><option value="6">+6%</option></select></label>
       <label id="outfitL">Equipamento<select id="outfit"></select></label>
@@ -139,31 +140,36 @@ input.ip{width:7em;padding:4px 6px;font-size:14px}
 
 <script>
 // ---- dados das skills. Cada skill: itens (nome no GE, nome em pt, id do GE, nível, XP por item; ge:false = fora do GE, com img: imagem da wiki),
+// ini: XP no nível exigido para o método Estimativa (o XP sobe est.k do valor base por nível de skill),
 // opções de equipamento (bônus em %) e a página da wiki de onde vieram os números.
 // Firemaking (bonfire): Module:Skill calc/Firemaking/data, método Bonfire.
 const SKILLS={
   firemaking:{nome:'Firemaking',icone:'img/firemaking.png',metodo:'Bonfire',hs:'Firemaking',calc:'Calculator:Firemaking',un:'troncos',item:'Tronco',
     equip:[['0','Nenhum'],['2','Flame gloves ou Ring of fire (+2%)'],['5','Flame gloves e Ring of fire (+5%)']],
+    // Estimativa: XP(nível) = ini × (1 + k×nível) / (1 + k×nível exigido). k sai da fórmula do Maple medida por jogadores
+    // (135 no 45 até 175 no 99) e bate com Yew (220 no 60, ~260 no 99) e com Logs (~46 no começo, ~50 no 14).
+    // ini: Maple, Yew e Logs medidos; os outros da coluna "Bonfire (1 player)" da página Bonfire da wiki.
+    est:{k:0.0073,pagina:'Bonfire'},
     itens:[
-      {n:'Logs',pt:'Lenha',id:1511,lv:1,xp:50},
-      {n:'Achey tree logs',pt:'Lenha de árvore dolorosa',id:2862,lv:1,xp:50},
-      {n:'Oak logs',pt:'Lenha de carvalho',id:1521,lv:15,xp:85},
-      {n:'Willow logs',pt:'Lenha de salgueiro',id:1519,lv:30,xp:105},
-      {n:'Teak logs',pt:'Lenha de teca',id:6333,lv:35,xp:120},
-      {n:'Arctic pine logs',pt:'Lenha de pinheiro do ártico',id:10810,lv:42,xp:130},
-      {n:'Maple logs',pt:'Lenha de bordo',id:1517,lv:45,xp:165},
-      {n:'Acadia logs',pt:'Lenha de acádia',id:40285,lv:47,xp:180},
-      {n:'Mahogany logs',pt:'Lenha de mogno',id:6332,lv:50,xp:180},
-      {n:'Eucalyptus logs',pt:'Lenha de eucalipto',id:12581,lv:58,xp:195},
-      {n:'Yew logs',pt:'Lenha de teixo',id:1515,lv:60,xp:260},
-      {n:'Magic logs',pt:'Lenha mágica',id:1513,lv:75,xp:309.5},
-      {n:'Corrupted magic logs',pt:'Lenha mágica corrompida',id:40338,lv:75,xp:321.9},
-      {n:'Blisterwood logs',pt:'',id:null,img:'img/blisterwood-logs.png',lv:76,xp:309.5,ge:false},
-      {n:'Cursed magic logs',pt:'',id:null,img:'img/cursed-magic-logs.png',lv:82,xp:309.5,ge:false},
-      {n:'Curly root',pt:'',id:null,img:'img/curly-root.png',lv:83,xp:378.7,ge:false},
-      {n:'Elder logs',pt:'Lenha antiga',id:29556,lv:90,xp:449},
-      {n:'Driftwood',pt:'',id:null,img:'img/driftwood.png',lv:92,xp:454,ge:false},
-      {n:'Eternal magic logs',pt:'Lenha Mágica Eterna',id:58250,lv:100,xp:553},
+      {n:'Logs',pt:'Lenha',id:1511,lv:1,xp:50,ini:45.7},
+      {n:'Achey tree logs',pt:'Lenha de árvore dolorosa',id:2862,lv:1,xp:50,ini:45.7},
+      {n:'Oak logs',pt:'Lenha de carvalho',id:1521,lv:15,xp:85,ini:85},
+      {n:'Willow logs',pt:'Lenha de salgueiro',id:1519,lv:30,xp:105,ini:105},
+      {n:'Teak logs',pt:'Lenha de teca',id:6333,lv:35,xp:120,ini:120},
+      {n:'Arctic pine logs',pt:'Lenha de pinheiro do ártico',id:10810,lv:42,xp:130,ini:130},
+      {n:'Maple logs',pt:'Lenha de bordo',id:1517,lv:45,xp:165,ini:135},
+      {n:'Acadia logs',pt:'Lenha de acádia',id:40285,lv:47,xp:180,ini:167.6},
+      {n:'Mahogany logs',pt:'Lenha de mogno',id:6332,lv:50,xp:180,ini:180},
+      {n:'Eucalyptus logs',pt:'Lenha de eucalipto',id:12581,lv:58,xp:195,ini:195},
+      {n:'Yew logs',pt:'Lenha de teixo',id:1515,lv:60,xp:260,ini:220},
+      {n:'Magic logs',pt:'Lenha mágica',id:1513,lv:75,xp:309.5,ini:309.5},
+      {n:'Corrupted magic logs',pt:'Lenha mágica corrompida',id:40338,lv:75,xp:321.9,ini:335.2},
+      {n:'Blisterwood logs',pt:'',id:null,img:'img/blisterwood-logs.png',lv:76,xp:309.5,ini:309.5,ge:false},
+      {n:'Cursed magic logs',pt:'',id:null,img:'img/cursed-magic-logs.png',lv:82,xp:309.5,ini:309.5,ge:false},
+      {n:'Curly root',pt:'',id:null,img:'img/curly-root.png',lv:83,xp:378.7,ini:378.7,ge:false},
+      {n:'Elder logs',pt:'Lenha antiga',id:29556,lv:90,xp:449,ini:449},
+      {n:'Driftwood',pt:'',id:null,img:'img/driftwood.png',lv:92,xp:454,ini:563.5,ge:false},
+      {n:'Eternal magic logs',pt:'Lenha Mágica Eterna',id:58250,lv:100,xp:553,ini:553},
     ]},
 };
 for(const k in SKILLS)for(const it of SKILLS[k].itens)it.ge=it.ge!==false;
@@ -189,7 +195,7 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 for(const id in SKILLS){const d=S.sk[id]&&typeof S.sk[id]==='object'?S.sk[id]:{},sk=SKILLS[id];
   const names=new Set(sk.itens.map(i=>i.n));
   S.sk[id]={xp:clamp(Math.round(+d.xp||0),0,MAXXP),goal:clamp(Math.round(+d.goal||XPT[99]),0,MAXXP),
-    crit:d.crit==='barato'?'barato':'rapido',avatar:[0,3,4,5,6].includes(+d.avatar)?+d.avatar:0,
+    crit:d.crit==='barato'?'barato':'rapido',xpm:d.xpm==='wiki'?'wiki':'est',avatar:[0,3,4,5,6].includes(+d.avatar)?+d.avatar:0,
     outfit:sk.equip.some(o=>+o[0]===+d.outfit)?+d.outfit:0,custom:clamp(+d.custom||0,0,1600),bxp:clamp(Math.round(+d.bxp||0),0,MAXXP),
     pins:(Array.isArray(d.pins)?d.pins:[]).filter(p=>p&&names.has(p.log)).map(p=>({log:p.log,...(Number.isInteger(p.ate)&&p.ate>1&&p.ate<=120?{ate:p.ate}:{}),...(p.m?{m:1}:{})})).slice(0,100),
     hsAt:typeof d.hsAt==='string'?d.hsAt:''};
@@ -209,14 +215,18 @@ let PR={},pDate=null,pWait=0;
 const SK=()=>SKILLS[S.tab],ST=()=>S.sk[S.tab];
 const BYN=()=>Object.fromEntries(SK().itens.map(i=>[i.n,i]));
 const priceOf=it=>S.iron?(S.ip[it.n]||0):it.ge&&PR[it.n]>0?PR[it.n]:null;
+// XP de um item no nível L (sem boosts), conforme o método escolhido
+const useEst=()=>ST().xpm==='est'&&!!SK().est;
+const xpOf=(it,L)=>{if(!useEst()||it.ini==null)return it.xp;const k=SK().est.k;return it.ini*(1+k*L)/(1+k*it.lv)};
 const boostPct=()=>{const st=ST();return (st.avatar+st.outfit+st.custom)/100};
 
 // ---- escadinha
 // melhor item liberado no nível L pelo critério; itens fora do GE só entram à mão
 function best(L){const st=ST(),c=SK().itens.filter(i=>i.ge&&i.lv<=L);if(!c.length)return null;
   const cheap=st.crit==='barato'&&c.some(i=>priceOf(i)!=null);
-  if(cheap){const p=c.filter(i=>priceOf(i)!=null);return p.reduce((a,b)=>{const da=priceOf(a)/a.xp,db=priceOf(b)/b.xp;return db<da-1e-12||(Math.abs(db-da)<=1e-12&&b.xp>a.xp)?b:a})}
-  return c.reduce((a,b)=>b.xp>a.xp||(b.xp===a.xp&&(priceOf(b)??Infinity)<(priceOf(a)??Infinity))?b:a)}
+  const X=i=>xpOf(i,L);
+  if(cheap){const p=c.filter(i=>priceOf(i)!=null);return p.reduce((a,b)=>{const da=priceOf(a)/X(a),db=priceOf(b)/X(b);return db<da-1e-12||(Math.abs(db-da)<=1e-12&&X(b)>X(a))?b:a})}
+  return c.reduce((a,b)=>X(b)>X(a)||(X(b)===X(a)&&(priceOf(b)??Infinity)<(priceOf(a)??Infinity))?b:a)}
 function ladder(){const st=ST(),sk=SK(),byn=BYN(),mult=1+boostPct();
   const goal=st.goal,goalL=lvlAt(goal);
   let x=st.xp,bx=st.bxp;const out=[];
@@ -230,11 +240,13 @@ function ladder(){const st=ST(),sk=SK(),byn=BYN(),mult=1+boostPct();
     if(pin&&pin.ate&&pin.ate>L)ate=pin.ate;
     else{const b0=auto;for(const u of ups){if(u<=L)continue;if(u>=goalL&&XPT[u]>=goal)break;if(best(u)!==b0){ate=u;break}}}
     const xEnd=ate!=null?Math.min(XPT[ate],goal):goal;
-    const need=xEnd-x,per=it.xp*mult;
-    const n=Math.max(1,bx>=need/2?Math.ceil(need/2/per-1e-9):Math.ceil((need-bx)/per-1e-9));
-    const gain=n*per,bonus=Math.min(gain,bx);bx-=bonus;
-    out.push({i,it,auto:it===auto,pinned:!!pin,mine:!!(pin&&pin.m),from:L,fromX:x,to:xEnd>=goal?goalL:ate,toX:xEnd,n,per,bonus,price:priceOf(it)});
-    x+=gain+bonus;
+    // nível a nível: o XP do item muda quando o nível sobe (no método Wiki é sempre o mesmo)
+    const x0=x;let n=0,bonus=0,perMin=Infinity,perMax=0;
+    while(x<xEnd){const l=lvlAt(x),segEnd=Math.min(l<120?XPT[l+1]:Infinity,xEnd),need=segEnd-x,per=xpOf(it,l)*mult;
+      perMin=Math.min(perMin,per);perMax=Math.max(perMax,per);
+      const m=Math.max(1,bx>=need/2?Math.ceil(need/2/per-1e-9):Math.ceil((need-bx)/per-1e-9));
+      const g=m*per,b=Math.min(g,bx);bx-=b;n+=m;bonus+=b;x+=g+b}
+    out.push({i,it,auto:it===auto,pinned:!!pin,mine:!!(pin&&pin.m),from:L,fromX:x0,to:xEnd>=goal?goalL:ate,toX:xEnd,n,perMin,perMax,bonus,price:priceOf(it)});
   }
   return out}
 
@@ -249,7 +261,7 @@ function pinStep(steps,i,patch){const st=ST();
 function renderTabs(){$('#tabs').innerHTML=Object.entries(SKILLS).map(([id,s])=>'<button type="button" role="tab" data-tab="'+id+'" aria-selected="'+(id===S.tab)+'" aria-label="'+esc(s.nome+' ('+s.metodo+')')+'" title="'+esc(s.nome)+'">'+(s.icone?'<img src="'+s.icone+'" alt="">':esc(s.nome))+'<small>'+esc(s.metodo)+'</small></button>').join('')}
 function syncForm(){const st=ST(),sk=SK();
   $('#rsn').value=S.rsn;$('#iron').checked=S.iron;$('#cxp').value=fmt(st.xp);$('#clv').value=lvlAt(st.xp);$('#gxp').value=fmt(st.goal);$('#glv').value=lvlAt(st.goal);
-  $('#crit').value=st.crit;$('#avatar').value=st.avatar;$('#custom').value=st.custom||'';$('#bxp').value=st.bxp?fmt(st.bxp):'';
+  $('#crit').value=st.crit;$('#xpm').value=st.xpm;$('#xpm').closest('label').hidden=!sk.est;$('#avatar').value=st.avatar;$('#custom').value=st.custom||'';$('#bxp').value=st.bxp?fmt(st.bxp):'';
   $('#outfit').innerHTML=sk.equip.map(o=>'<option value="'+o[0]+'">'+esc(o[1])+'</option>').join('');$('#outfit').value=st.outfit;
   $('#crit').options[0].textContent='Mais XP por '+sk.item.toLowerCase();
   hsNote()}
@@ -260,7 +272,7 @@ function hsNote(msg,bad){const el=$('#hsnote'),st=ST();
 const icon=it=>it.id?'<img src="/api/icon/'+it.id+'.gif" alt="" loading="lazy">':it.img?'<img src="'+it.img+'" alt="" loading="lazy">':'<span class="ph"></span>';
 function render(){const st=ST(),sk=SK(),steps=ladder(),pct=boostPct();
   const left=Math.max(0,st.goal-st.xp);
-  $('#calcnote').innerHTML='XP por '+esc(sk.item.toLowerCase())+' como na '+wikiLink(sk.calc,'calculadora da wiki')+(pct?', com +'+fmt1(pct*100)+'% de boost':'')+'. O bonus XP dobra o que você ganha até acabar.';
+  $('#calcnote').innerHTML=(useEst()?'XP por '+esc(sk.item.toLowerCase())+' estimado: sobe '+fmt1(sk.est.k*100)+'% do valor base a cada nível, a partir de medições de jogadores e da página '+wikiLink(sk.est.pagina)+' da wiki':'XP por '+esc(sk.item.toLowerCase())+' fixo, como na '+wikiLink(sk.calc,'calculadora da wiki'))+(pct?', com +'+fmt1(pct*100)+'% de boost':'')+'. O bonus XP dobra o que você ganha até acabar.';
   $('#reauto').hidden=!st.pins.length;
   // escadinha
   if(st.goal<=st.xp){$('#ladder').innerHTML='<p class="empty">A meta já foi alcançada: coloque uma meta acima do XP atual.</p>'}
@@ -271,7 +283,7 @@ function render(){const st=ST(),sk=SK(),steps=ladder(),pct=boostPct();
       return '<tr class="'+(s.mine?'pin':'')+'" data-i="'+s.i+'">'
         +'<td class="l"><div class="lv"><b>'+s.from+'</b><span class="a">→</span><input type="number" class="ate" min="'+(s.from+1)+'" max="120" value="'+s.to+'" title="Até o nível'+(last?' (a meta)':'')+'" aria-label="Até o nível"></div></td>'
         +'<td class="l"><div class="it">'+icon(s.it)+'<span><select class="log" aria-label="'+esc(sk.item)+' do passo">'+opts+'</select>'
-          +'<small>'+(s.mine?'<span class="tag">escolhido</span> ':s.pinned?'<span class="tag">fixo</span> ':'<span class="tag">auto</span> ')+fmt1(s.per)+' XP cada'+(s.it.ge?'':' · <span class="warn">fora do GE</span>')+'</small></span></div></td>'
+          +'<small>'+(s.mine?'<span class="tag">escolhido</span> ':s.pinned?'<span class="tag">fixo</span> ':'<span class="tag">auto</span> ')+(Math.abs(s.perMax-s.perMin)<0.05?fmt1(s.perMin):fmt1(s.perMin)+'–'+fmt1(s.perMax))+' XP cada'+(s.it.ge?'':' · <span class="warn">fora do GE</span>')+'</small></span></div></td>'
         +'<td class="q">'+fmt(s.n)+'</td><td>'+fmt(s.toX-s.fromX)+(s.bonus?'<br><small class="warn">'+fmt(s.bonus)+' de bonus</small>':'')+'</td>'
         +'<td>'+(s.price!=null?gp(s.price):'—')+'</td><td>'+(s.price!=null?gp(s.price*s.n):'—')+'</td></tr>'});
     $('#ladder').innerHTML='<div class="tw"><table><thead><tr><th class="l">Níveis</th><th class="l">'+esc(sk.item)+'</th><th class="q">Quantidade</th><th>XP</th><th>Preço un.</th><th>Custo</th></tr></thead><tbody>'+rows.join('')+'</tbody></table></div>';
@@ -306,6 +318,7 @@ $('#set').addEventListener('input',e=>{const el=e.target,k=el.id,st=ST();if(!k)r
   else if(k==='custom')st.custom=clamp(+el.value||0,0,1600);
   else if(k==='avatar'||k==='outfit')st[k]=+el.value;
   else if(k==='crit')st.crit=el.value;
+  else if(k==='xpm')st.xpm=el.value;
   else if(k==='iron')S.iron=el.checked;
   else return;
   save();render()});
