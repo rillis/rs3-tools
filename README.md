@@ -58,6 +58,7 @@ Calculadoras de skills, uma por aba (por enquanto, Firemaking com bonfire). Em v
 - Boosts: avatar do clan, equipamento da skill (em Firemaking, Flame gloves e Ring of fire), outros boosts em % e bonus XP guardado (dobra o que você ganha até acabar).
 - O total junta a quantidade e o custo de cada item, e "Mandar para o Checklist" soma esses itens no Checklist do mesmo navegador.
 - Itens fora do GE (Blisterwood, Curly root, Driftwood...) não entram na escolha automática, só à mão.
+- A opção Ironman troca os preços do GE pelos digitados na seção "Preços do Ironman", que lista todos os itens da skill (começam em 0). Os preços ficam salvos por item, valem em todas as abas e vão junto para o Checklist.
 
 O XP de cada item vem dos dados da calculadora da wiki (`Module:Skill calc/<Skill>/data`). Skill nova entra como mais uma entrada em `SKILLS`, no começo do script de `app/modules/calculadoras/index.html`.
 

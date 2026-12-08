@@ -77,6 +77,12 @@ tr.pin .tag{color:var(--ecto);border-color:color-mix(in srgb,var(--ecto) 55%,tra
 .acts{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
 .acts .msg{font-size:13px;color:var(--mute)}
 .acts .msg a{color:var(--vio)}
+label.ck{flex-direction:row;align-items:center;gap:8px;color:var(--ink);font-size:14px}
+input[type=checkbox]{width:18px;height:18px;accent-color:var(--vio)}
+input.ip{width:7em;padding:4px 6px;font-size:14px}
+.ipg{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px 18px}
+.ipg .it{justify-content:space-between}
+.ipg .it>span:not(.ph){flex:1}
 </style>
 </head>
 <body data-store="rs3-calculadoras-v1">
@@ -104,6 +110,7 @@ tr.pin .tag{color:var(--ecto);border-color:color-mix(in srgb,var(--ecto) 55%,tra
       <label id="outfitL">Equipamento<select id="outfit"></select></label>
       <label>Outros boosts (%)<input type="number" class="n" id="custom" min="0" max="1600"></label>
       <label>Bonus XP guardado<input type="text" class="n" id="bxp" inputmode="numeric" autocomplete="off" placeholder="0"></label>
+      <label class="ck full"><input type="checkbox" id="iron">Ironman: preços digitados em cada item, em vez do GE</label>
       <p class="note full" id="calcnote"></p>
     </div>
   </section>
@@ -116,6 +123,10 @@ tr.pin .tag{color:var(--ecto);border-color:color-mix(in srgb,var(--ecto) 55%,tra
       <div class="sh"><h2>Total</h2><span class="mute" id="psub"></span><span class="sp"></span><button type="button" id="prefresh">Atualizar preços</button></div>
       <div id="tot"></div>
       <div class="acts"><button type="button" id="tochk">Mandar para o Checklist</button><span class="msg" id="chkmsg"></span></div>
+    </section>
+    <section id="ipsec" hidden>
+      <div class="sh"><h2>Preços do Ironman</h2><span class="mute">Preço de cada item (de loja, por exemplo). Fica salvo para as próximas vezes. Vazio = 0.</span></div>
+      <div class="ipg" id="ipg"></div>
     </section>
   </div>
 </div>
@@ -163,6 +174,10 @@ const lvlAt=x=>{let L=1;while(L<120&&XPT[L+1]<=x)L++;return L};
 let S;try{S=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){S=null}
 if(!S||typeof S!=='object'||Array.isArray(S))S={};
 if(typeof S.rsn!=='string')S.rsn='';
+// Ironman: preço digitado por item (nome -> gp), guardado para todas as abas e para as próximas vezes
+S.iron=S.iron===true;
+if(!S.ip||typeof S.ip!=='object'||Array.isArray(S.ip))S.ip={};
+for(const k of Object.keys(S.ip))if(!(+S.ip[k]>=0))delete S.ip[k];else S.ip[k]=+S.ip[k];
 if(!SKILLS[S.tab])S.tab=Object.keys(SKILLS)[0];
 if(!S.sk||typeof S.sk!=='object'||Array.isArray(S.sk))S.sk={};
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -188,7 +203,7 @@ const num=v=>{const t=String(v).trim().toLowerCase().replace(/\s/g,'');const m=t
 let PR={},pDate=null,pWait=0;
 const SK=()=>SKILLS[S.tab],ST=()=>S.sk[S.tab];
 const BYN=()=>Object.fromEntries(SK().itens.map(i=>[i.n,i]));
-const priceOf=it=>it.ge&&PR[it.n]>0?PR[it.n]:null;
+const priceOf=it=>S.iron?(S.ip[it.n]||0):it.ge&&PR[it.n]>0?PR[it.n]:null;
 const boostPct=()=>{const st=ST();return (st.avatar+st.outfit+st.custom)/100};
 
 // ---- escadinha
@@ -228,7 +243,7 @@ function pinStep(steps,i,patch){const st=ST();
 // ---- tela
 function renderTabs(){$('#tabs').innerHTML=Object.entries(SKILLS).map(([id,s])=>'<button type="button" role="tab" data-tab="'+id+'" aria-selected="'+(id===S.tab)+'">'+esc(s.nome)+'<small>'+esc(s.metodo)+'</small></button>').join('')}
 function syncForm(){const st=ST(),sk=SK();
-  $('#rsn').value=S.rsn;$('#cxp').value=fmt(st.xp);$('#clv').value=lvlAt(st.xp);$('#gxp').value=fmt(st.goal);$('#glv').value=lvlAt(st.goal);
+  $('#rsn').value=S.rsn;$('#iron').checked=S.iron;$('#cxp').value=fmt(st.xp);$('#clv').value=lvlAt(st.xp);$('#gxp').value=fmt(st.goal);$('#glv').value=lvlAt(st.goal);
   $('#crit').value=st.crit;$('#avatar').value=st.avatar;$('#custom').value=st.custom||'';$('#bxp').value=st.bxp?fmt(st.bxp):'';
   $('#outfit').innerHTML=sk.equip.map(o=>'<option value="'+o[0]+'">'+esc(o[1])+'</option>').join('');$('#outfit').value=st.outfit;
   $('#crit').options[1].textContent='Mais XP por '+sk.item.toLowerCase();
@@ -264,12 +279,14 @@ function render(){const st=ST(),sk=SK(),steps=ladder(),pct=boostPct();
     +T.map(t=>{const p=priceOf(t.it);return '<tr><td class="l"><div class="it">'+icon(t.it)+'<span>'+wikiLink(t.it.n)+(t.it.pt?'<small>'+esc(t.it.pt)+'</small>':'')+'</span></div></td><td>'+fmt(t.n)+'</td><td>'+(p!=null?gp(p):'—')+'</td><td>'+(p!=null?gp(p*t.n):'—')+'</td></tr>'}).join('')
     +'</tbody><tfoot><tr><td class="l">Total</td><td>'+fmt(count)+'</td><td></td><td>'+gp(cost)+(noPrice?'*':'')+'</td></tr></tfoot></table></div>'+(noPrice?'<p class="note">* sem os itens fora do GE.</p>':''):'<p class="empty">Nada a juntar.</p>';
   $('#tochk').disabled=!T.length;
+  $('#ipsec').hidden=!S.iron;
+  if(S.iron)$('#ipg').innerHTML=sk.itens.map(i=>{const v=S.ip[i.n]||0;return '<div class="it">'+icon(i)+'<span>'+wikiLink(i.n)+'<small>nível '+i.lv+'</small></span><input type="text" class="ip n" inputmode="numeric" data-n="'+esc(i.n)+'" value="'+(v?fmt(v):'')+'" placeholder="0" aria-label="Preço de '+esc(i.n)+'"></div>'}).join('');
   $('#kpis').innerHTML=[[fmt(left),'XP que falta'],[fmt(count),sk.un],[gp(cost)+(noPrice?'*':''),'custo'],[steps.length,steps.length===1?'passo':'passos']].map(k=>'<div class="kpi"><b>'+k[0]+'</b><span>'+k[1]+'</span></div>').join('');
   renderPrices();
   lastSteps=steps;lastTot=T;
 }
 let lastSteps=[],lastTot=[];
-function renderPrices(){const el=$('#psub');el.textContent=pDate?'Preços do GE de '+pDate:'Sem preços do GE ainda';$('#prefresh').disabled=pWait>0;$('#prefresh').title=pWait>0?'Dá para atualizar de novo em '+pWait+' s':''}
+function renderPrices(){const el=$('#psub');$('#prefresh').hidden=S.iron;if(S.iron){el.textContent='Ironman: preço digitado em cada item (fica salvo)';return}el.textContent=pDate?'Preços do GE de '+pDate:'Sem preços do GE ainda';$('#prefresh').disabled=pWait>0;$('#prefresh').title=pWait>0?'Dá para atualizar de novo em '+pWait+' s':''}
 
 // ---- eventos
 $('#tabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(!b)return;S.tab=b.dataset.tab;save();renderTabs();syncForm();render()});
@@ -283,6 +300,7 @@ $('#set').addEventListener('input',e=>{const el=e.target,k=el.id,st=ST();if(!k)r
   else if(k==='custom')st.custom=clamp(+el.value||0,0,1600);
   else if(k==='avatar'||k==='outfit')st[k]=+el.value;
   else if(k==='crit')st.crit=el.value;
+  else if(k==='iron')S.iron=el.checked;
   else return;
   save();render()});
 // ao sair do campo, mostra o número formatado
@@ -297,6 +315,10 @@ $('#ladder').addEventListener('change',e=>{const tr=e.target.closest('tr[data-i]
     if(!(v>s.from&&v<=120)){e.target.value=s.to;return}
     if(v===s.to&&s.pinned)return;
     setTimeout(()=>pinStep(steps,i,{log:s.it.n,ate:v}))}});
+// preço do Ironman: grava ao sair do campo (ou Enter) e vale para o item em qualquer passo
+$('#ipg').addEventListener('change',e=>{const el=e.target;if(!el.classList.contains('ip'))return;
+  const v=Math.max(0,num(el.value));if(v)S.ip[el.dataset.n]=v;else delete S.ip[el.dataset.n];save();setTimeout(render)});
+$('#ipg').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.classList.contains('ip'))e.target.blur()});
 $('#reauto').addEventListener('click',()=>{ST().pins=[];save();render()});
 
 async function hsync(){const nick=($('#rsn').value||'').trim(),b=$('#hsync'),sk=SK(),st=ST();
@@ -324,7 +346,8 @@ $('#tochk').addEventListener('click',()=>{const T=lastTot,msg=$('#chkmsg');if(!T
   let add=0,sum=0;
   for(const t of T){const it=t.it,ex=C.items.find(x=>x&&(it.id?x.id===it.id:!x.id&&String(x.nome).toLowerCase()===it.n.toLowerCase()));
     if(ex){ex.need=(+ex.need||0)+t.n;sum++}
-    else{C.items.push({id:it.id,nome:it.n,pt:it.pt,need:t.n,per:1,have:0,ip:0,step:0,kids:[]});add++}}
+    else{C.items.push({id:it.id,nome:it.n,pt:it.pt,need:t.n,per:1,have:0,ip:S.iron?(S.ip[it.n]||0):0,step:0,kids:[]});add++}
+    if(ex&&S.iron&&!(+ex.ip>0)&&S.ip[it.n])ex.ip=S.ip[it.n]}
   try{localStorage.setItem(CHK,JSON.stringify(C))}catch(e){msg.textContent='Não deu para gravar no Checklist.';return}
   msg.innerHTML=(add?add+(add>1?' itens novos':' item novo'):'')+(add&&sum?' e ':'')+(sum?sum+(sum>1?' somados':' somado'):'')+' no <a href="/checklist/">Checklist</a>.'});
 
